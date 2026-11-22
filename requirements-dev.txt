@@ -1,0 +1,4 @@
+# Development and build tools (not needed to just run the app)
+-r requirements.txt
+pytest>=8.0
+pyinstaller>=6.0

@@ -1,0 +1,139 @@
+"""Offscreen UI tests for the Google-related widget states."""
+import datetime as dt
+from types import SimpleNamespace as NS
+
+import pytest
+
+pytest.importorskip("PySide6")
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from services.event_parser import parse_event  # noqa: E402
+from services.event_validator import apply_defaults, validate  # noqa: E402
+from ui.floating_widget import FloatingWidget  # noqa: E402
+from ui.styles import make_app_icon  # noqa: E402
+
+CALS = [NS(id="me@x", name="me@x", primary=True), NS(id="w@x", name="Work", primary=False)]
+
+
+@pytest.fixture
+def widget(now, monkeypatch):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    w = FloatingWidget(make_app_icon())
+    w.show()
+    w.begin_parsing("明天下午三點開會")
+    w.show_event(apply_defaults(parse_event("明天下午三點開會", now), 60, 10))
+    w.refresh = lambda: _refresh(w, now)
+    w.refresh()
+    yield w
+    w.hide()
+
+
+def _refresh(w, now):
+    ev, bad = w.read_event()
+    result = validate(ev, now.date(), bad, w.is_acknowledged())
+    w.show_validation(result)
+    return ev, result
+
+
+def test_valid_event_enables_confirm(widget):
+    assert widget._confirm.isEnabled()
+
+
+def test_connect_button_only_when_signed_out(widget):
+    widget.set_google_status("off", "not connected")
+    assert widget._connect_btn.isVisible() and not widget._calendar_box.isVisible()
+    widget.set_calendars(CALS, "primary")
+    widget.set_google_status("ok", "connected")
+    assert not widget._connect_btn.isVisible() and widget._calendar_box.isVisible()
+
+
+def test_calendar_selection_and_fallback_to_primary(widget):
+    widget.set_calendars(CALS, "w@x")
+    assert widget.calendar_id() == "w@x"
+    widget.set_calendars(CALS, "deleted@x")
+    assert widget.calendar_id() == "me@x"
+    got = []
+    widget.calendar_changed.connect(got.append)
+    widget._on_calendar_activated(1)
+    assert got == ["w@x"]
+
+
+def test_creating_locks_form_and_keeps_status_even_if_revalidated(widget):
+    widget.show_creating()
+    widget.refresh()
+    assert not widget._confirm.isEnabled() and not widget.preview.isEnabled()
+    assert "Creating" in widget._status.text()
+
+
+def test_error_allows_retry(widget):
+    widget.show_creating()
+    widget.show_create_error("Could not reach Google Calendar.")
+    assert widget._confirm.isEnabled() and widget.preview.isEnabled()
+    assert "Could not reach" in widget._status.text()
+
+
+def test_success_state_and_reset_on_next_capture(widget):
+    widget.show_creating()
+    widget.show_success("https://calendar.google.com/e1")
+    widget.refresh()
+    assert not widget._confirm.isEnabled() and widget._open_link.isVisible()
+    assert widget._cancel.text() == "Close" and "added" in widget._status.text()
+    widget.begin_parsing("next")
+    assert not widget._open_link.isVisible() and widget._cancel.text() == "Cancel" and widget.preview.isEnabled()
+
+
+def test_duplicate_message(widget):
+    widget.show_success("", already_existed=True)
+    assert "no duplicate" in widget._status.text() and not widget._open_link.isVisible()
+
+
+# ---- guest suggestions ---------------------------------------------------------------------
+from storage.guest_book import GuestBook  # noqa: E402
+
+
+@pytest.fixture
+def guests(widget, tmp_path):
+    book = GuestBook(tmp_path / "gb.json")
+    book.merge_calendar([("amy@example.com", "Amy Lin", 5), ("bob@example.com", "Bob Chen", 3),
+                         ("amanda@corp.com", "", 1)])
+    widget.set_guest_provider(book.suggest)
+    return widget
+
+
+def _type(w, text):
+    """Simulate the user typing: text changes, cursor at the end, textEdited fires."""
+    w.preview.guests.setText(text)
+    w.preview.guests.setCursorPosition(len(text))
+    w.preview.guests.textEdited.emit(text)
+    return [w.preview._guest_model.item(i).text() for i in range(w.preview._guest_model.rowCount())]
+
+
+def test_typing_shows_matching_suggestions_with_names(guests):
+    assert _type(guests, "am") == ["Amy Lin  <amy@example.com>", "amanda@corp.com"]
+    assert _type(guests, "chen") == ["Bob Chen  <bob@example.com>"]
+    assert _type(guests, "zzz") == []
+
+
+def test_only_the_entry_being_typed_is_matched_and_chosen_guests_are_excluded(guests):
+    labels = _type(guests, "amy@example.com, ")
+    assert labels == ["Bob Chen  <bob@example.com>", "amanda@corp.com"]   # amy already added, empty entry = frequent first
+    assert _type(guests, "amy@example.com, b") == ["Bob Chen  <bob@example.com>"]
+
+
+def test_complete_address_needs_no_popup(guests):
+    assert _type(guests, "bob@example.com") == []
+
+
+def test_accepting_a_suggestion_inserts_only_the_email(guests):
+    _type(guests, "amy@example.com, bo")
+    guests.preview._accept_suggestion(guests.preview._guest_model.index(0, 0))
+    assert guests.preview.guests.text() == "amy@example.com, bob@example.com, "
+    assert guests.preview.guests.cursorPosition() == len("amy@example.com, bob@example.com, ")
+    ev, bad = guests.read_event()
+    assert ev.attendees == ["amy@example.com", "bob@example.com"] and "attendees" not in bad
+
+
+def test_no_provider_means_no_popup(widget):
+    widget.preview.guests.textEdited.emit("am")   # must not raise
+    assert widget.preview._guest_model.rowCount() == 0

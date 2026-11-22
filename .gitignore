@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.spec.bak
+.venv/
+venv/
+
+# never commit secrets or personal data
+credentials.json
+client_secret*.json
+token*.json
+*.log
+settings.json
+guest_book.json

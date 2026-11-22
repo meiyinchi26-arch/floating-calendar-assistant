@@ -1,0 +1,317 @@
+"""Timeline / multi-event parsing: one pasted message -> zero, one or several events.
+
+Pipeline (each stage works on lines, never on one big regex):
+  1. segment   - split into lines; split a line at , ; 。 only when BOTH sides contain a time and the next
+                 piece starts with a time or date ("11/20，0900 會議開始，1200 會議結束").
+  2. classify  - item line (starts with a time), date header, standalone location line, or other text.
+  3. parse     - every item line goes through the single-event parser (dates, times, location, title).
+  4. boundaries- 開始/結束 (start/end) markers pair up only when their topics match ("會議開始" + "會議結束").
+                 Anything else (a lunch run in the middle, an unnamed "1200 結束") stays its own event or is flagged.
+  5. locations - inline locations stay with their line; a standalone location line goes to the line right
+                 before it, or - after a blank line - to the single event that has a start and an end, flagged.
+Nothing is silently dropped: unclear relations become warnings / ambiguous fields for the user to confirm.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+from dataclasses import dataclass
+from typing import Optional
+
+import config
+from models.calendar_event import CalendarEvent
+from services import date_parser, event_parser, location_parser, time_parser
+from services.text_preprocessor import mask_spans, normalize
+
+_BULLET = re.compile(r"^\s*(?:[-•*·・>►▶■□◆◇→]|[①-⑳]|\(?\d{1,2}[.)、）]\)?)\s+")
+_LEADING_JUNK = re.compile(r"^[\s\-•*·・>►▶■□◆◇→、,，:：()（）\[\]【】]*$")
+_SPLIT_AT = re.compile(r"[,;；。]\s*")
+_START_MARK = re.compile(r"開始|起始|開場|kick-?off|starts?\b|begins?\b", re.I)
+_END_MARK = re.compile(r"結束|散會|完畢|收工|閉幕|ends?\b|finish(?:es|ed)?\b|wrap[- ]?up", re.I)
+_FILLER_START = re.compile(r"^(?:要去|去|記得|提醒我|請)\s*")
+_LABEL_LINE = re.compile(r"^\s*(?:集合地點|會議地點|活動地點|開會地點|地點|地址|場地|location|venue|address)\s*[:：為是在]", re.I)
+
+
+@dataclass
+class _Item:
+    event: CalendarEvent
+    role: str                          # "start" | "end" | "point"
+    topic: str
+    line: int
+    text: str
+    group: int                         # date block id
+    adjacent_location: bool = False    # location came from the same line
+    absorbed: bool = False             # an end marker that was merged into a start
+
+
+def _starts_with_time_or_date(piece: str, now: dt.datetime) -> bool:
+    return _is_item(piece, now) or bool(_leading_date_and_time(piece, now))
+
+
+def _probe(line: str, now: dt.datetime):
+    dm = date_parser.find_date(line, now)
+    work = mask_spans(line, dm.spans)
+    tm = time_parser.find_time(work, dm.period_hint)
+    return dm, work, tm
+
+
+def _is_item(line: str, now: dt.datetime) -> bool:
+    """True when the line starts (after an optional date and bullet) with a time of day."""
+    _, work, tm = _probe(line, now)
+    if tm.start is None or not tm.spans:
+        return False
+    return bool(_LEADING_JUNK.match(work[:min(s for s, _ in tm.spans)]))
+
+
+def _leading_date_and_time(line: str, now: dt.datetime) -> bool:
+    dm, work, tm = _probe(line, now)
+    return bool(dm.date and tm.start is not None and tm.spans)
+
+
+def _has_time(piece: str, now: dt.datetime) -> bool:
+    return _probe(piece, now)[2].start is not None
+
+
+_DIGITAL_TIME_AHEAD = re.compile(r"\s+(?=(?:(?:[01]?\d|2[0-3]):[0-5]\d|(?:[01]\d|2[0-3])[0-5]\d)(?!\d))")
+_RANGE_CONNECTOR_END = re.compile(r"(?:到|至|~|〜|-|–|—|to|until|till|and|from|at)\s*$", re.I)
+_LETTER = re.compile(r"[A-Za-z\u3400-\u9fff]")
+
+
+def _has_text_besides_time(piece: str, now: dt.datetime) -> bool:
+    dm, work, tm = _probe(piece, now)
+    return bool(_LETTER.search(mask_spans(work, tm.spans)))
+
+
+def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
+    """"0900 會議開始 1020 休息 1130 end": cut before a colon/HHMM time that starts a new titled item.
+
+    Only digital times are used as cut points (an "10:00 到 11:00" range is never cut), and both halves
+    must carry a time plus some text, so "0900 開會 1030" is left alone and flagged by the single-event parser.
+    """
+    out, start = [], 0
+    for m in _DIGITAL_TIME_AHEAD.finditer(piece):
+        head, tail = piece[start:m.start()], piece[m.end():]
+        if _RANGE_CONNECTOR_END.search(head.rstrip()):
+            continue
+        if _has_time(head, now) and _has_text_besides_time(head, now) \
+                and _is_item(tail, now) and _has_text_besides_time(tail.split(None, 1)[0] + " " + (tail.split(None, 1)[1] if len(tail.split(None, 1)) > 1 else ""), now):
+            out.append(head)
+            start = m.end()
+    out.append(piece[start:])
+    return out
+
+
+def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
+    """Return [(line, blank_line_before, was_split)], splitting a line at delimiters only between two timed pieces.
+
+    A piece that came from a split is an item even if its time is not the first thing in it ("會議 9:00-10:30 在 302").
+    """
+    out: list[tuple[str, bool, bool]] = []
+    blank = False
+    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = normalize(raw.replace("`", ""))   # markdown backticks copied from a chat or document are not text
+        # per line: normalize() would merge blank lines, which carry meaning here
+        if not line:
+            blank = True
+            continue
+        pieces, start = [], 0
+        for m in _SPLIT_AT.finditer(line):
+            head, tail = line[start:m.start()], line[m.end():]
+            if head.strip() and tail.strip() and _has_time(head, now) and _starts_with_time_or_date(tail, now) \
+                    and _has_time(tail, now):
+                pieces.append(head)
+                start = m.end()
+        pieces.append(line[start:])
+        pieces = [sub for piece in pieces for sub in _split_on_digital_times(piece.strip(), now)]
+        for i, piece in enumerate(pieces):
+            out.append((piece.strip(), blank and i == 0, len(pieces) > 1))
+        blank = False
+    return out
+
+
+def _topic_of(title: str) -> str:
+    t = _END_MARK.sub("", _START_MARK.sub("", title))
+    t = _FILLER_START.sub("", t)
+    return re.sub(r"^[\s,，、:：\-]+|[\s,，、:：\-]+$", "", t)
+
+
+def _same_topic(a: str, b: str) -> bool:
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    short, long_ = sorted((a, b), key=len)
+    return len(short) >= 2 and short in long_
+
+
+def _is_location_line(line: str) -> Optional[location_parser.LocationMatch]:
+    loc = location_parser.find_location(line)
+    if not loc.location or loc.span is None:
+        return None
+    covered = loc.span[1] - loc.span[0]
+    if _LABEL_LINE.match(line) or covered >= 0.6 * len(line.strip()):
+        return loc
+    return None
+
+
+def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
+    """Extract every event from ``text``. Blank text gives []; text with fewer than two timed lines is one event."""
+    text = text[: config.MAX_SELECTION_CHARS]
+    if not normalize(text):
+        return []
+    lines = _segment(text, now)
+    item_count = sum(1 for line, _, split in lines if split or _is_item(_BULLET.sub("", line, count=1), now))
+    if item_count < 2:
+        return [event_parser.parse_event(text, now)]
+
+    items: list[_Item] = []
+    locations: list[tuple[int, int, str, bool, Optional[_Item], bool]] = []   # (line, group, raw, separated, previous item, labeled)
+    notes: list[tuple[int, str]] = []                                   # leftover text lines (line index, text)
+    themes: dict[int, list[str]] = {}
+    current_date: Optional[dt.date] = None
+    current_flag = ""          # "" (explicit), or a note when the date was inherited / ambiguous
+    group = 0
+    last_item: Optional[_Item] = None
+    last_was_item = False
+
+    for idx, (raw_line, blank_before, was_split) in enumerate(lines):
+        line = _BULLET.sub("", raw_line, count=1)
+        if was_split or _is_item(line, now):
+            ev = event_parser.parse_event(line, now)
+            ev.source_text = raw_line
+            if ev.date is None and current_date is not None:
+                ev.date = current_date
+                ev.missing_fields = [f for f in ev.missing_fields if f != "date"]
+                if current_flag:
+                    ev.ambiguous_fields.add("date")
+                    ev.warnings.append(current_flag)
+            elif ev.date is not None:
+                if current_date is not None and ev.date != current_date:
+                    group += 1
+                current_date, current_flag = ev.date, ""
+            title = ev.title or line
+            role = "end" if _END_MARK.search(title) else "start" if _START_MARK.search(title) else "point"
+            topic = _topic_of(title)
+            ev.title = topic if role != "point" and topic else (_FILLER_START.sub("", ev.title) or ev.title)
+            if role == "point":
+                topic = ev.title
+            item = _Item(ev, role, topic, idx, raw_line, group, adjacent_location=bool(ev.location))
+            items.append(item)
+            last_item, last_was_item = item, True
+            continue
+
+        dm = date_parser.find_date(line, now)
+        rest = mask_spans(line, dm.spans).strip(" \t-:：,，、()（）[]【】")
+        if dm.date is not None and not time_parser.find_time(mask_spans(line, dm.spans), dm.period_hint).start:
+            group += 1
+            current_date = dm.date
+            current_flag = (f"The date “{dm.text}” was ambiguous: " + " ".join(dm.warnings)) if dm.ambiguous else ""
+            if rest:
+                themes.setdefault(group, []).append(rest)
+            last_was_item = False
+            continue
+        loc = _is_location_line(line)
+        if loc:
+            locations.append((idx, group, loc.location, blank_before or not last_was_item,
+                              last_item if last_was_item else None, bool(_LABEL_LINE.match(line))))
+            last_was_item = False
+            continue
+        notes.append((idx, raw_line))
+        last_was_item = False
+
+    events = _pair_boundaries(items)
+    _attach_locations(items, events, locations)
+    _attach_notes(items, events, notes, themes)
+    for ev in events:
+        event_parser.finalize(ev)
+    return events
+
+
+def _pair_boundaries(items: list[_Item]) -> list[CalendarEvent]:
+    open_starts: list[_Item] = []
+    for item in items:
+        if item.role == "start":
+            open_starts.append(item)
+        elif item.role == "end":
+            _close(item, open_starts)
+    events = [i.event for i in items if not i.absorbed]
+    return events
+
+
+def _close(end: _Item, open_starts: list[_Item]) -> None:
+    ev = end.event
+    matches = [s for s in open_starts if _same_topic(s.topic, end.topic)]
+    ambiguous_pair = False
+    if not matches and not end.topic and len(open_starts) == 1:
+        matches, ambiguous_pair = list(open_starts), True       # an unnamed "結束" with exactly one open start
+    if not matches:
+        ev.warnings.append(f"“{end.text}” looks like an end time, but no matching start was found; "
+                           "it was kept as its own event. Please check.")
+        ev.ambiguous_fields.add("start_time")
+        return
+    target = matches[-1]                                          # innermost open start with that topic
+    start_ev = target.event
+    if ev.start_time is None or start_ev.start_time is None or ev.start_time <= start_ev.start_time \
+            or ev.date != start_ev.date:
+        ev.warnings.append(f"“{end.text}” is not after “{target.text}”; they were not paired. Please check.")
+        ev.ambiguous_fields.add("start_time")
+        return
+    start_ev.end_time = ev.start_time
+    start_ev.source_text += "\n" + end.text
+    start_ev.defaulted_fields.discard("end_time")
+    if ambiguous_pair or len(matches) > 1:
+        start_ev.ambiguous_fields.add("end_time")
+        start_ev.warnings.append(f"“{end.text}” was paired with “{target.text}” "
+                                 + ("because it is the only open event." if ambiguous_pair
+                                    else "(several matched; the most recent was used).") + " Please check.")
+    open_starts.remove(target)
+    end.absorbed = True
+
+
+def _attach_locations(items: list[_Item], events: list[CalendarEvent],
+                      locations: list[tuple[int, int, str, bool, Optional[_Item], bool]]) -> None:
+    for line_idx, group, raw, separated, previous, labeled in locations:
+        loc = raw
+        if previous is not None and not separated:
+            target = previous
+            if previous.absorbed:                                  # the line after "會議結束" belongs to the meeting
+                target = next((i for i in items if i.event.end_time == previous.event.start_time
+                               and i.event.date == previous.event.date and i.group == previous.group
+                               and not i.absorbed and i.role == "start"), previous)
+            if not target.event.location:
+                target.event.location = loc
+                target.event.source_text += "\n" + raw
+                if not labeled:                      # "在 62500" under a line might also mean the whole group
+                    target.event.ambiguous_fields.add("location")
+                    target.event.warnings.append(f"The location “{loc}” is on its own line; it was given to the line above. Please check.")
+                continue
+        group_items = [i for i in items if i.group == group and not i.absorbed]
+        spans = [i for i in group_items if i.event.start_time and i.event.end_time]
+        if len(spans) == 1 and not spans[0].event.location:
+            ev = spans[0].event
+            ev.location = loc
+            ev.ambiguous_fields.add("location")
+            ev.warnings.append(f"The location “{loc}” is on its own line; it was given to “{ev.title}” "
+                               "(the event with a start and end). Please check.")
+            continue
+        if len(group_items) == 1 and not group_items[0].event.location:
+            group_items[0].event.location = loc
+            continue
+        for i in group_items:
+            i.event.ambiguous_fields.add("location")
+            i.event.warnings.append(f"The location “{loc}” was not assigned to any event; set it on the right one.")
+
+
+def _attach_notes(items: list[_Item], events: list[CalendarEvent], notes: list[tuple[int, str]],
+                  themes: dict[int, list[str]]) -> None:
+    """Other text is kept in the description of the nearest event so nothing is lost."""
+    if not events:
+        return
+    for idx, text in notes:
+        before = [i for i in items if i.line < idx and not i.absorbed]
+        target = (before[-1] if before else next(i for i in items if not i.absorbed)).event
+        target.description = (target.description + "\n" + text).strip()
+    for group, texts in themes.items():
+        for i in items:
+            if i.group == group and not i.absorbed:
+                i.event.description = ("\n".join(texts) + ("\n" + i.event.description if i.event.description else "")).strip()

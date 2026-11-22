@@ -1,0 +1,8 @@
+# Runtime dependencies (what the app and the built .exe need)
+PySide6-Essentials>=6.6      # Qt Core/Gui/Widgets only; the full "PySide6" package also installs WebEngine, Pdf, ... (unused)
+pywin32>=306
+dateparser>=1.2
+tzdata>=2024.1
+google-api-python-client>=2.100
+google-auth-oauthlib>=1.2
+keyring>=24

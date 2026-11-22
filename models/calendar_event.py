@@ -1,0 +1,56 @@
+"""Calendar event data model shared by the parser, validator, UI and calendar service."""
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass, field
+from typing import Optional
+
+
+@dataclass
+class CalendarEvent:
+    """An event being prepared for creation.
+
+    ``defaulted_fields``: values generated from user settings (e.g. "end_time", "reminder"),
+    not extracted from the text.  ``ambiguous_fields``: values the parser had to interpret
+    (e.g. "date", "start_time", "attendees") that the user must confirm.
+    """
+
+    title: str = ""
+    date: Optional[dt.date] = None
+    start_time: Optional[dt.time] = None
+    end_time: Optional[dt.time] = None
+    location: str = ""
+    description: str = ""
+    attendees: list[str] = field(default_factory=list)  # guest e-mail addresses to invite
+    send_invitations: bool = True                        # e-mail the invitation to guests
+    is_all_day: bool = False
+    reminder_minutes: int = 10
+    source_text: str = ""                                # the original line(s) this event was read from
+    color_id: str = ""                                   # Google colorId "1".."11"; "" = calendar default
+    confidence: float = 0.0
+    missing_fields: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    defaulted_fields: set[str] = field(default_factory=set)
+    ambiguous_fields: set[str] = field(default_factory=set)
+
+    def to_dict(self) -> dict:
+        """JSON-friendly representation (the unified parser output structure)."""
+        return {
+            "title": self.title,
+            "date": self.date.isoformat() if self.date else None,
+            "start_time": self.start_time.strftime("%H:%M") if self.start_time else None,
+            "end_time": self.end_time.strftime("%H:%M") if self.end_time else None,
+            "location": self.location or None,
+            "description": self.description,
+            "attendees": list(self.attendees),
+            "send_invitations": self.send_invitations,
+            "is_all_day": self.is_all_day,
+            "confidence": self.confidence,
+            "missing_fields": list(self.missing_fields),
+            "warnings": list(self.warnings),
+            "reminder_minutes": self.reminder_minutes,
+            "color_id": self.color_id,
+            "source_text": self.source_text,
+            "defaulted_fields": sorted(self.defaulted_fields),
+            "ambiguous_fields": sorted(self.ambiguous_fields),
+        }

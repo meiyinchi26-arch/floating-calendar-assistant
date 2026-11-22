@@ -1,0 +1,166 @@
+"""Keyword-based location extraction (no geocoding, no network).
+
+Chinese: 地點/地址/場地 (labels), 在, 於, and destinations 到/至/前往/抵達/往/去.  English: location:/venue:/address: labels, at, in, near, @.
+A phrase is accepted only if it looks like a place (place suffix, known city, digits/Latin name,
+or a place noun); otherwise the location is left empty.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Optional
+
+from services import lexicon
+
+_ZH_LABEL_STOP = re.compile(r"\s{2,}|\s+(?:日期|時間|時段|主題|議題|備註|說明|date|time|subject|topic|notes?)\s*[:]", re.I)
+_EN_LABEL_STOP = re.compile(r"\s{2,}|\s+(?:date|time|when|subject|topic|agenda|notes?)\s*:", re.I)
+_ZH_LABELED = re.compile(
+    r"(?:集合地點|會議地點|活動地點|開會地點|地點|地址|場地)\s*"
+    r"(?:(?:更正|修正|更改|改|變更|調整|異動)(?:為|成|到)|為|是|在|[:])?\s*[:]?\s*(?P<loc>[^\n，。；;]+)")
+_QUOTES = "「」『』\"“”'‘’"
+_EN_LABELED = re.compile(r"(?<![\w])(?:location|venue|address|place|where)\s*:\s*(?P<loc>[^\n;]+)", re.I)
+_ZH_PREP = re.compile(r"(?<![現正存所不實自仍尚好還就])[在於]")
+_ZH_CHUNK = re.compile(r"[^\s,，。;；、:!！?？()（）]+")
+_EN_PREP = re.compile(r"(?:(?<![\w])(?:at|in|near)\s+|@\s*)(?P<rest>[^\n,.;:!?()]+)", re.I)
+
+
+@dataclass
+class LocationMatch:
+    location: str = ""
+    span: Optional[tuple[int, int]] = None
+
+
+_ZH_BAD_START = "想要不是有能可該應得很太還就才都也把被讓叫請"
+
+
+def _zh_place_phrase(cand: str) -> Optional[str]:
+    """Reduce a chunk that follows 在/到/... to the place part, or None if it is not place-like."""
+    if not cand or cand[0] in _ZH_BAD_START:
+        return None
+    if cand == "家":
+        return cand
+    name_ends = lexicon.PLACE_SUFFIXES_ZH + lexicon.PLACE_NAMES_ZH
+    if len(cand) >= 2 and (cand.endswith(name_ends) or re.search(r"[A-Za-z0-9]", cand)):
+        return cand if len(cand) <= 24 else None
+    for i in range(len(cand) - 1, 1, -1):          # longest prefix that ends like a place ("台北車站接人")
+        if cand[:i].endswith(name_ends):
+            return cand[:i]
+    return None
+
+
+def _labeled(pattern: re.Pattern, stop: re.Pattern, text: str, max_len: int) -> Optional[LocationMatch]:
+    m = pattern.search(text)
+    if not m:
+        return None
+    raw = m.group("loc")
+    closing = {"「": "」", "『": "』", "“": "”", '"': '"'}.get(raw[:1])
+    if closing and closing in raw[1:]:          # quoted name: stop at the closing quote
+        raw = raw[:raw.index(closing, 1) + 1]
+    else:
+        bracket = re.search(r"\s*[(（\[]", raw)    # a trailing parenthetical is a side note
+        if bracket and bracket.start() > 0:
+            raw = raw[:bracket.start()]
+    cut = stop.search(raw)
+    raw = raw[:cut.start()] if cut else raw
+    loc = raw.strip().strip(_QUOTES).rstrip(".。 ").strip(_QUOTES)
+    if not 2 <= len(loc) <= max_len:
+        return None
+    return LocationMatch(loc, (m.start(), m.start("loc") + len(raw)))
+
+
+_ZH_DEST = re.compile(r"前往|抵達|(?<![報等直感遲提看來輪])到|至|(?<![來交過以前])往|(?<![回過上出下進拿帶送寄死失])去")
+
+
+def _zh_after(text: str, pattern: re.Pattern) -> Optional[LocationMatch]:
+    for m in pattern.finditer(text):
+        pos = m.end()
+        while text[pos:pos + 1] in (" ", "\t"):      # "在 62500": spaces between the keyword and the place
+            pos += 1
+        chunk = _ZH_CHUNK.match(text, pos)
+        if not chunk:
+            continue
+        cand = chunk.group(0)
+        protected = cand
+        for compound in lexicon.ZH_PLACE_COMPOUNDS:   # same length, so cut positions stay valid
+            protected = protected.replace(compound, "\x01" * len(compound))
+        positions = [protected.find(tok) for tok in lexicon.ZH_LOCATION_STOP_TOKENS if tok in protected]
+        if positions:
+            cut = min(positions)
+            if cut == 0:
+                continue
+            cand = cand[:cut]
+        cand = cand.rstrip("的之")
+        if any(marker in cand for marker in "在於"):
+            continue
+        place = _zh_place_phrase(cand)
+        if place:
+            return LocationMatch(place, (m.start(), chunk.start() + len(place)))
+    return None
+
+
+def _zh_preposition(text: str) -> Optional[LocationMatch]:
+    """在/於 (at) are stronger signals than destination words (到/前往/去/...), so they are tried first."""
+    return _zh_after(text, _ZH_PREP) or _zh_after(text, _ZH_DEST)
+
+
+def _en_place_like(tokens: list[str]) -> bool:
+    lowered = [t.lower().strip(".'’") for t in tokens]
+    if lowered[0] in lexicon.EN_LOCATION_BLOCKED_FIRST:
+        return False
+    capitalized = [t for t in tokens if t[0].isupper() and t.lower() not in lexicon.MONTH_WEEKDAY_NAMES_EN
+                   and t not in ("I", "AM", "PM")]
+    return bool(capitalized or any(any(ch.isdigit() for ch in t) for t in tokens)
+                or any(t in lexicon.PLACE_NOUNS_EN for t in lowered))
+
+
+def _en_preposition(text: str) -> Optional[LocationMatch]:
+    for m in _EN_PREP.finditer(text):
+        rest, base = m.group("rest"), m.start("rest")
+        tokens = [(t.group(0), t.start(), t.end()) for t in re.finditer(r"\S+", rest)]
+        if not tokens or tokens[0][0].lower() in lexicon.EN_LOCATION_STOP_WORDS:
+            continue
+        kept = []
+        for tok in tokens:
+            if kept and tok[0].lower() in lexicon.EN_LOCATION_STOP_WORDS:
+                break
+            kept.append(tok)
+        words = [t[0] for t in kept]
+        if not _en_place_like(words):
+            continue
+        end = base + kept[-1][2]
+        shown = words[1:] if len(words) > 1 and words[0].lower() in ("the", "a", "an") else words
+        return LocationMatch(" ".join(shown), (m.start(), end))
+    return None
+
+
+# Short room/office codes: "302 會議室", "會議室 62500", "Room 62500", "Conference Room 302".
+_CODE = r"[A-Za-z]?\d{2,6}[A-Za-z]?"
+_ROOM_SUFFIX = r"(?:會議室|教室|辦公室|研究室|實驗室|室|廳|樓)"
+_CODE_THEN_ROOM = re.compile(r"(?<![\d:/.\-])(?P<code>" + _CODE + r")\s*(?P<suf>" + _ROOM_SUFFIX + ")")
+_ROOM_THEN_CODE = re.compile(
+    r"(?<![A-Za-z])(?P<pre>會議室|教室|辦公室|(?:Conference|Meeting|Board)\s+Room|Room|Rm\.?|Suite)\s*[:：#]?\s*(?P<code>" + _CODE
+    + r")(?![\d:點時])", re.I)
+
+
+def _room_code(text: str) -> Optional[LocationMatch]:
+    """Numeric room codes are places, not times: the time parser already declined them (e.g. 0900 before 會議室)."""
+    m = _ROOM_THEN_CODE.search(text)
+    if m:
+        return LocationMatch(f"{re.sub(r'\s+', ' ', m.group('pre'))} {m.group('code')}",
+                             (m.start(), m.end()))
+    m = _CODE_THEN_ROOM.search(text)
+    if m:
+        preceded = re.search(r"(?:在|於|位於)\s*$", text[:m.start()])
+        start = preceded.start() if preceded else m.start()
+        return LocationMatch(m.group(0).strip(), (start, m.end()))
+    return None
+
+
+def find_location(text: str) -> LocationMatch:
+    """Return the location phrase and the span (keyword included) to remove from the title text."""
+    return (_labeled(_ZH_LABELED, _ZH_LABEL_STOP, text, 60)
+            or _labeled(_EN_LABELED, _EN_LABEL_STOP, text, 100)
+            or _room_code(text)
+            or _zh_preposition(text)
+            or _en_preposition(text)
+            or LocationMatch())
