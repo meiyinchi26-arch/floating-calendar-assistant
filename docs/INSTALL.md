@@ -39,7 +39,7 @@ pyinstaller packaging\FloatingCalendarAssistant.spec --noconfirm --distpath dist
   `%APPDATA%\FloatingCalendarAssistant\` (`settings.json`, `credentials.json`, `guest_book.json`, `app.log`),
   so updating means replacing the folder and keeping everything else.
 - Google sign-in tokens are kept in Windows Credential Manager, not in a file.
-- Set up Google once with `docs\GOOGLE_SETUP.md`; put `credentials.json` in the `%APPDATA%` folder above.
+- Set up Google once with `docs\GOOGLE_SETUP.md`; put `credentials.json` in the `%APPDATA%` folder above, or simply next to `FloatingCalendarAssistant.exe` (the `%APPDATA%` copy wins if both exist).
 
 ## Uninstall
 1. Tray icon -> Settings -> untick **Start with Windows** -> Save.

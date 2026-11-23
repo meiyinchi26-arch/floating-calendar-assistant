@@ -15,6 +15,12 @@ QLabel { color: #1f2328; font-family: "Segoe UI Variable", "Segoe UI", sans-seri
 QPlainTextEdit, QLineEdit, QSpinBox {
     background: #f2f3f5; border: 1px solid #e3e5e8; border-radius: 6px;
     padding: 4px 6px; color: #1f2328; font-size: 13px; }
+QComboBox { background: #f2f3f5; border: 1px solid #e3e5e8; border-radius: 6px; padding: 4px 8px;
+            color: #1f2328; font-size: 13px; }
+QComboBox:focus, QComboBox:on { border: 1px solid #0f6cbd; background: white; }
+QComboBox::drop-down { border: none; width: 22px; }
+QComboBox QAbstractItemView { background: white; color: #1f2328; border: 1px solid #d8dbe0;
+            selection-background-color: #e5f1fb; selection-color: #1f2328; outline: 0; }
 QPlainTextEdit:focus, QLineEdit:focus, QSpinBox:focus { border: 1px solid #0f6cbd; background: white; }
 *[ambiguous="true"] { border: 1px solid #c77700; background: #fff8e6; }
 *[invalid="true"] { border: 1px solid #c62828; background: #fff5f5; }

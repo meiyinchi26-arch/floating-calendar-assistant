@@ -103,9 +103,10 @@ def guests(widget, tmp_path):
 
 def _type(w, text):
     """Simulate the user typing: text changes, cursor at the end, textEdited fires."""
-    w.preview.guests.setText(text)
-    w.preview.guests.setCursorPosition(len(text))
-    w.preview.guests.textEdited.emit(text)
+    ge = w.preview.guests
+    ge.entry.setText(text)
+    ge.setCursorPosition(len(text))
+    ge._on_entry_edited(text)          # what typing does: suggestions, and a separator commits the guest to the list
     return [w.preview._guest_model.item(i).text() for i in range(w.preview._guest_model.rowCount())]
 
 
@@ -128,8 +129,8 @@ def test_complete_address_needs_no_popup(guests):
 def test_accepting_a_suggestion_inserts_only_the_email(guests):
     _type(guests, "amy@example.com, bo")
     guests.preview._accept_suggestion(guests.preview._guest_model.index(0, 0))
-    assert guests.preview.guests.text() == "amy@example.com, bob@example.com, "
-    assert guests.preview.guests.cursorPosition() == len("amy@example.com, bob@example.com, ")
+    ge = guests.preview.guests
+    assert ge.emails() == ["amy@example.com", "bob@example.com"] and ge.entry.text() == ""   # both are now in the list
     ev, bad = guests.read_event()
     assert ev.attendees == ["amy@example.com", "bob@example.com"] and "attendees" not in bad
 
@@ -137,3 +138,40 @@ def test_accepting_a_suggestion_inserts_only_the_email(guests):
 def test_no_provider_means_no_popup(widget):
     widget.preview.guests.textEdited.emit("am")   # must not raise
     assert widget.preview._guest_model.rowCount() == 0
+
+
+def test_guest_list_grows_then_scrolls_and_guests_can_be_removed(widget):
+    from ui.guest_editor import MAX_VISIBLE_ROWS, ROW_HEIGHT
+    ge = widget.preview.guests
+    widget.show()
+    heights = []
+    for i in range(7):
+        ge.entry.setText(f"p{i}@example.com,")      # a trailing comma commits the address to the list
+        ge._on_entry_edited(ge.entry.text())
+        heights.append(ge._scroll.height())
+    assert ge.emails() == [f"p{i}@example.com" for i in range(7)]
+    assert heights[0] < heights[1] < heights[MAX_VISIBLE_ROWS - 1]       # grows with each guest...
+    assert heights[-1] == heights[MAX_VISIBLE_ROWS - 1] == MAX_VISIBLE_ROWS * ROW_HEIGHT + 4   # ...then stays and scrolls
+    ge._remove("p0@example.com")
+    assert "p0@example.com" not in ge.emails() and len(ge.emails()) == 6
+    ge.entry.setText("not an address")                                  # an invalid entry is kept for the user to fix
+    ge.commit()
+    assert ge.entry.text() == "not an address"
+    _ev, bad = widget.read_event()
+    assert "attendees" in bad
+    assert widget.preview.invite.isEnabled()
+
+
+def test_enter_and_duplicates(widget):
+    ge = widget.preview.guests
+    ge.entry.setText("a@example.com b@example.com A@example.com")
+    ge.entry.returnPressed.emit()
+    assert ge.emails() == ["a@example.com", "b@example.com"]
+
+
+def test_extra_guest_rows_scroll_instead_of_being_squeezed(widget):
+    from ui.guest_editor import ROW_HEIGHT
+    widget.show()
+    ge = widget.preview.guests
+    ge.setText(", ".join(f"p{i}@example.com" for i in range(8)))
+    assert ge._rows_box.minimumHeight() == 8 * ROW_HEIGHT and ge._rows_box.height() >= 8 * ROW_HEIGHT

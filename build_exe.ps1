@@ -23,6 +23,8 @@ foreach ($dir in "dist", "build") {
 if ($LASTEXITCODE -ne 0) { throw "Tests failed - not building." }
 & $py -m PyInstaller packaging\FloatingCalendarAssistant.spec --noconfirm --distpath dist --workpath build
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed." }
+Copy-Item README.TXT dist\FloatingCalendarAssistant\README.TXT -Force   # user guide travels with the program
+if (Test-Path credentials.json) { Copy-Item credentials.json dist\FloatingCalendarAssistant\credentials.json -Force; Write-Host "credentials.json copied next to the .exe." }
 Write-Host ""
 Write-Host "Done: dist\FloatingCalendarAssistant\FloatingCalendarAssistant.exe"
 Write-Host "Copy the whole dist\FloatingCalendarAssistant folder wherever you like (e.g. C:\Apps)."
