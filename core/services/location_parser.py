@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-from services import lexicon
+from core.services import lexicon
 
 _ZH_LABEL_STOP = re.compile(r"\s{2,}|\s+(?:日期|時間|時段|主題|議題|備註|說明|date|time|subject|topic|notes?)\s*[:]", re.I)
 _EN_LABEL_STOP = re.compile(r"\s{2,}|\s+(?:date|time|when|subject|topic|agenda|notes?)\s*:", re.I)

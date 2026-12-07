@@ -3,8 +3,8 @@ import datetime as dt
 
 import pytest
 
-from services import date_parser
-from services.event_parser import parse_event
+from core.services import date_parser
+from core.services.event_parser import parse_event
 
 D, T = dt.date, dt.time
 

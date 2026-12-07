@@ -1,5 +1,5 @@
 import config
-from services.autostart import AUTOSTART_FLAG, Autostart, launch_command
+from desktop.autostart import AUTOSTART_FLAG, Autostart, launch_command
 
 
 class FakeBackend:

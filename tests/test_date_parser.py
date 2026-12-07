@@ -2,7 +2,7 @@ import datetime as dt
 
 import pytest
 
-from services.date_parser import (
+from core.services.date_parser import (
     add_months, find_date, format_date, now_in_timezone, parse_iso_date,
 )
 

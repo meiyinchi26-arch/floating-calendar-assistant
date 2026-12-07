@@ -28,17 +28,17 @@ def build_controller_class():
     )
     from desktop.hotkey import HotkeyError, HotkeyManager
     from desktop.window_manager import WindowManager
-    from models.calendar_event import CalendarEvent
-    from models.event_colors import normalize as normalize_color
-    from services import event_parser, timeline_parser
-    from services.calendar_service import (
+    from core.models.calendar_event import CalendarEvent
+    from core.models.event_colors import normalize as normalize_color
+    from core.services import event_parser, timeline_parser
+    from core.services.calendar_service import (
         CalendarAuthError, CalendarError, CalendarService, build_google_service,
     )
-    from services.date_parser import DateParserError, now_in_timezone
-    from services.event_validator import apply_defaults, validate
-    from storage.guest_book import GuestBook
-    from services.autostart import AUTOSTART_FLAG, Autostart
-    from storage.settings import Settings
+    from core.services.date_parser import DateParserError, now_in_timezone
+    from core.services.event_validator import apply_defaults, validate
+    from core.storage.guest_book import GuestBook
+    from desktop.autostart import AUTOSTART_FLAG, Autostart
+    from desktop.settings import Settings
     from ui.floating_widget import AppState, FloatingWidget
     from ui.settings_dialog import SettingsDialog
     from ui.styles import STYLESHEET, make_app_icon
@@ -72,7 +72,7 @@ def build_controller_class():
             self._settings_dialog = None
             self.autostart = Autostart()
             icon = make_app_icon()
-            self.guest_book = GuestBook()
+            self.guest_book = GuestBook(config.app_data_dir() / "guest_book.json")
             self.google = GoogleAuth()
             self.calendar = CalendarService(self._make_google_client)
 
@@ -455,12 +455,12 @@ def build_controller_class():
                     default_duration_minutes=self._settings.default_duration_minutes,
                     on_result=self._create_progress.emit)
             except (AuthError, DateParserError) as exc:     # raised before any event could be sent
-                from services.calendar_service import BatchResult
+                from core.services.calendar_service import BatchResult
                 results = [BatchResult(key, error=str(exc), needs_signin=isinstance(exc, AuthError), attempted=False)
                            for key, _ in items]
             except Exception:  # noqa: BLE001
                 log.exception("Unexpected failure while creating events")
-                from services.calendar_service import BatchResult
+                from core.services.calendar_service import BatchResult
                 results = [BatchResult(key, error="Unexpected error while creating the event. See app.log.",
                                        attempted=False) for key, _ in items]
             self._create_finished.emit(results)

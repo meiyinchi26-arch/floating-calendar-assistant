@@ -11,9 +11,10 @@ from PySide6.QtWidgets import (
 )
 
 import config
-from models.event_colors import EVENT_COLORS, normalize as normalize_color
+from core.models.event_colors import EVENT_COLORS, normalize as normalize_color
 from ui.styles import color_icon
-from storage.settings import MAX_DURATION, MAX_REMINDER, MIN_DURATION, Settings, validate_settings
+from core.storage.settings import MAX_DURATION, MAX_REMINDER, MIN_DURATION
+from desktop.settings import Settings, validate_settings
 
 COMMON_ZONES = ("Asia/Taipei", "Asia/Tokyo", "Asia/Hong_Kong", "Asia/Singapore", "UTC",
                 "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles")

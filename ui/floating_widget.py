@@ -13,8 +13,8 @@ from PySide6.QtWidgets import (
 )
 
 import config
-from models.calendar_event import CalendarEvent
-from services.event_validator import ValidationResult
+from core.models.calendar_event import CalendarEvent
+from core.services.event_validator import ValidationResult
 from ui.event_preview import EventPreview
 from ui.styles import STYLESHEET
 

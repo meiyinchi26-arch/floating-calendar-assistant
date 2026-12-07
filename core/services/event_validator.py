@@ -5,8 +5,8 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Sequence
 
-from models.calendar_event import CalendarEvent
-from services.time_parser import default_end_time
+from core.models.calendar_event import CalendarEvent
+from core.services.time_parser import default_end_time
 
 LOW_CONFIDENCE = 0.6
 _LABELS = {"date": "date", "start_time": "start time", "end_time": "end time", "title": "title",

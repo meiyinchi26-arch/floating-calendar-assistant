@@ -9,10 +9,10 @@ from __future__ import annotations
 import datetime as dt
 import logging
 
-import config
-from models.calendar_event import CalendarEvent
-from services import contact_parser, date_parser, event_title_parser, lexicon, location_parser, time_parser
-from services.text_preprocessor import mask_spans, normalize
+from core import config
+from core.models.calendar_event import CalendarEvent
+from core.services import contact_parser, date_parser, event_title_parser, lexicon, location_parser, time_parser
+from core.services.text_preprocessor import mask_spans, normalize
 
 log = logging.getLogger(__name__)
 

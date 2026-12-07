@@ -1,24 +1,19 @@
-"""Application-wide constants and paths."""
+"""Constants and paths of the Windows app. Values shared with other platforms live in core/config.py."""
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
+from core.config import (  # noqa: F401 - re-exported, so desktop code needs only this module
+    DEFAULT_DURATION_MINUTES, DEFAULT_REMINDER_MINUTES, DEFAULT_TIMEZONE, GOOGLE_SCOPES, MAX_EVENTS_PER_CAPTURE,
+    MAX_SELECTION_CHARS,
+)
+
 APP_NAME = "Floating Calendar Assistant"
 APP_ID = "FloatingCalendarAssistant"
 DEFAULT_HOTKEY = "Ctrl+Shift+Space"
-DEFAULT_TIMEZONE = "Asia/Taipei"
-DEFAULT_DURATION_MINUTES = 60
-DEFAULT_REMINDER_MINUTES = 10
-# Minimum scopes: create events (+ guests) and list calendars for the picker. Nothing else.
-GOOGLE_SCOPES = (
-    "https://www.googleapis.com/auth/calendar.events",
-    "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
-)
 CLIENT_SECRET_FILENAME = "credentials.json"   # the OAuth desktop client file, placed in app_data_dir()
 OAUTH_TIMEOUT_SECONDS = 180
-MAX_EVENTS_PER_CAPTURE = 30  # one pasted message never creates more than this many events
-MAX_SELECTION_CHARS = 4000  # longer selections are truncated before parsing
 
 
 def app_folder() -> Path:

@@ -7,8 +7,8 @@ import pytest
 pytest.importorskip("PySide6")
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from services.event_parser import parse_event  # noqa: E402
-from services.event_validator import apply_defaults, validate  # noqa: E402
+from core.services.event_parser import parse_event  # noqa: E402
+from core.services.event_validator import apply_defaults, validate  # noqa: E402
 from ui.floating_widget import FloatingWidget  # noqa: E402
 from ui.styles import make_app_icon  # noqa: E402
 
@@ -89,7 +89,7 @@ def test_duplicate_message(widget):
 
 
 # ---- guest suggestions ---------------------------------------------------------------------
-from storage.guest_book import GuestBook  # noqa: E402
+from core.storage.guest_book import GuestBook  # noqa: E402
 
 
 @pytest.fixture

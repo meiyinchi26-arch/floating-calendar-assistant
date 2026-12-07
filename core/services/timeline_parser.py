@@ -18,10 +18,10 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
-import config
-from models.calendar_event import CalendarEvent
-from services import date_parser, event_parser, location_parser, time_parser
-from services.text_preprocessor import mask_spans, normalize
+from core import config
+from core.models.calendar_event import CalendarEvent
+from core.services import date_parser, event_parser, location_parser, time_parser
+from core.services.text_preprocessor import mask_spans, normalize
 
 _BULLET = re.compile(r"^\s*(?:[-•*·・>►▶■□◆◇→]|[①-⑳]|\(?\d{1,2}[.)、）]\)?)\s+")
 _LEADING_JUNK = re.compile(r"^[\s\-•*·・>►▶■□◆◇→、,，:：()（）\[\]【】]*$")

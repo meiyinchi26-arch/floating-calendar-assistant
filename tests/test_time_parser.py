@@ -2,7 +2,7 @@ import datetime as dt
 
 import pytest
 
-from services.time_parser import default_end_time, find_time, format_time, parse_time
+from core.services.time_parser import default_end_time, find_time, format_time, parse_time
 
 T = dt.time
 

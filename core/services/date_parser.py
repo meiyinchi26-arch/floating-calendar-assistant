@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from services.text_preprocessor import zh_to_int
+from core.services.text_preprocessor import zh_to_int
 
 log = logging.getLogger(__name__)
 

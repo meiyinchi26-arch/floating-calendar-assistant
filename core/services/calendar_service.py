@@ -16,9 +16,9 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-import config
-from models.calendar_event import CalendarEvent
-from services.date_parser import get_timezone
+from core import config
+from core.models.calendar_event import CalendarEvent
+from core.services.date_parser import get_timezone
 
 log = logging.getLogger(__name__)
 
@@ -306,18 +306,14 @@ class CalendarService:
 
 
 def _bundled_discovery_document() -> str | None:
-    """Calendar v3 description shipped with the app (services/data/calendar.v3.json).
+    """Calendar v3 description shipped with the app (core/services/data/calendar.v3.json).
 
     google-api-python-client otherwise carries description files for ~600 Google APIs (114 MB);
     the app only needs this one.  Returns None if the file is missing (then the library's own copy is used).
     """
-    import sys
     from pathlib import Path
-    for base in (Path(__file__).resolve().parent, Path(getattr(sys, "_MEIPASS", "")) / "services"):
-        path = base / "data" / "calendar.v3.json"
-        if path.is_file():
-            return path.read_text(encoding="utf-8")
-    return None
+    path = Path(__file__).resolve().parent / "data" / "calendar.v3.json"
+    return path.read_text(encoding="utf-8") if path.is_file() else None
 
 
 def build_google_service(credentials: Any) -> Any:

@@ -4,8 +4,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from services import lexicon
-from services.text_preprocessor import tidy
+from core.services import lexicon
+from core.services.text_preprocessor import tidy
 
 TITLE_MAX = 50
 _CLAUSE_SPLIT = re.compile(r"[,，。;；!！?？\n]+")

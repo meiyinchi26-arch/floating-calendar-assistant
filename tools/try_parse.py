@@ -11,9 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import config  # noqa: E402
-from services.date_parser import get_timezone  # noqa: E402
-from services.timeline_parser import parse_events  # noqa: E402
+from core import config  # noqa: E402
+from core.services.date_parser import get_timezone  # noqa: E402
+from core.services.timeline_parser import parse_events  # noqa: E402
 
 
 def main() -> int:

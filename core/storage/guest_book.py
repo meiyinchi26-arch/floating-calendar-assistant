@@ -1,7 +1,6 @@
 """Local address book of people the user invites; powers the Guests suggestions.
 
-Stored as JSON in %APPDATA%/FloatingCalendarAssistant/guest_book.json (e-mail, optional name, counters).
-It never leaves the computer. ``used`` counts invitations sent through this app; ``seen`` is how many
+Stored as JSON in the file the app chooses (e-mail, optional name, counters). It never leaves the device. ``used`` counts invitations sent through this app; ``seen`` is how many
 recent calendar events included the person.
 """
 from __future__ import annotations
@@ -15,8 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
 
-import config
-from services.contact_parser import is_valid_email
+from core.services.contact_parser import is_valid_email
 
 log = logging.getLogger(__name__)
 MAX_ENTRIES = 500
@@ -44,8 +42,8 @@ def _day(value: str) -> int:
 
 
 class GuestBook:
-    def __init__(self, path: Optional[Path] = None) -> None:
-        self._path = path or (config.app_data_dir() / "guest_book.json")
+    def __init__(self, path: Path) -> None:
+        self._path = path
         self._entries: dict[str, dict] = {}
         self._load()
 
