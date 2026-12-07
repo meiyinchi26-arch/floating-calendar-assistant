@@ -76,3 +76,19 @@ def test_sign_out_clears_store(tmp_path):
     store = MemStore("not json")
     auth(tmp_path, store).sign_out()
     assert store.value is None
+
+
+def test_credentials_are_found_in_appdata_or_next_to_the_program(tmp_path, monkeypatch):
+    import config
+    from auth.google_auth import GoogleAuth
+    data, prog = tmp_path / "data", tmp_path / "prog"
+    data.mkdir(); prog.mkdir()
+    monkeypatch.setattr(config, "app_data_dir", lambda: data)
+    monkeypatch.setattr(config, "app_folder", lambda: prog)
+    auth = GoogleAuth(store=object())
+    assert not auth.has_client_secret()
+    assert auth.client_secret_path == data / "credentials.json"        # where to put it when missing
+    (prog / "credentials.json").write_text("{}")
+    assert auth.has_client_secret() and auth.client_secret_path == prog / "credentials.json"
+    (data / "credentials.json").write_text("{}")                      # %APPDATA% wins when both exist
+    assert auth.client_secret_path == data / "credentials.json"

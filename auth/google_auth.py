@@ -61,13 +61,21 @@ class GoogleAuth:
 
     def __init__(self, client_secret_path: Optional[Path] = None, store: Optional[TokenStore] = None,
                  scopes: tuple[str, ...] = config.GOOGLE_SCOPES) -> None:
-        self._secret_path = client_secret_path or (config.app_data_dir() / config.CLIENT_SECRET_FILENAME)
+        self._explicit_path = client_secret_path     # tests / callers may pin one file; otherwise search
         self._store = store or KeyringTokenStore()
         self._scopes = list(scopes)
 
     @property
     def client_secret_path(self) -> Path:
-        return self._secret_path
+        """The credentials.json in use: %APPDATA% first, then next to the program; the first one is where to put it."""
+        if self._explicit_path is not None:
+            return self._explicit_path
+        candidates = config.client_secret_candidates()
+        return next((c for c in candidates if c.is_file()), candidates[0])
+
+    @property
+    def _secret_path(self) -> Path:
+        return self.client_secret_path
 
     def has_client_secret(self) -> bool:
         return self._secret_path.is_file()

@@ -21,6 +21,19 @@ MAX_EVENTS_PER_CAPTURE = 30  # one pasted message never creates more than this m
 MAX_SELECTION_CHARS = 4000  # longer selections are truncated before parsing
 
 
+def app_folder() -> Path:
+    """The folder of the program itself: next to the .exe when built, the project folder when run from source."""
+    import sys
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def client_secret_candidates() -> list[Path]:
+    """Where credentials.json is looked for, in order: the user's data folder, then the program folder."""
+    return [app_data_dir() / CLIENT_SECRET_FILENAME, app_folder() / CLIENT_SECRET_FILENAME]
+
+
 def app_data_dir() -> Path:
     """Return (and create) the per-user data directory under %APPDATA%."""
     base = os.environ.get("APPDATA") or str(Path.home())
