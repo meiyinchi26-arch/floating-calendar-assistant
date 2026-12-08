@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 
 from core.models.calendar_event import CalendarEvent
 from core.models.event_colors import EVENT_COLORS
+from ui.guest_editor import GuestEditor
 from ui.styles import color_icon
 from core.services.contact_parser import insert_guest, parse_guest_list, token_at
 from core.services.date_parser import format_date, parse_iso_date
@@ -34,7 +35,7 @@ class EventPreview(QWidget):
         self.end = QLineEdit(placeholderText="HH:MM (24h)")
         self.all_day = QCheckBox("All-day event")
         self.location = QLineEdit()
-        self.guests = QLineEdit(placeholderText="name@example.com, another@example.com")
+        self.guests = GuestEditor()
         self.invite = QCheckBox("Email invitations to guests")
         self.invite.setChecked(True)
         self.description = QPlainTextEdit()
@@ -94,7 +95,7 @@ class EventPreview(QWidget):
         self._guest_provider = None
         self._guest_model = QStandardItemModel(self)
         self._completer = QCompleter(self._guest_model, self)
-        self._completer.setWidget(self.guests)    # setWidget (not setCompleter): we insert the text ourselves
+        self._completer.setWidget(self.guests.entry)    # setWidget (not setCompleter): we insert the text ourselves
         self._completer.setCompletionMode(QCompleter.UnfilteredPopupCompletion)
         self._completer.activated[QModelIndex].connect(self._accept_suggestion)
         self.guests.textEdited.connect(self._update_suggestions)
@@ -108,6 +109,7 @@ class EventPreview(QWidget):
             return
         start, end, token = token_at(text, self.guests.cursorPosition())
         others, _ = parse_guest_list(text[:start] + " " + text[end:])
+        others = self.guests.emails() + others        # guests already in the list are not suggested again
         suggestions = [] if "@" in token and token.count("@") == 1 and "." in token.split("@")[1] \
             else self._guest_provider(token, {e.lower() for e in others})
         self._guest_model.clear()
@@ -124,9 +126,10 @@ class EventPreview(QWidget):
         email = index.data(Qt.UserRole)
         if not email:
             return
-        text, cursor = insert_guest(self.guests.text(), self.guests.cursorPosition(), email)
-        self.guests.setText(text)
+        text, cursor = insert_guest(self.guests.entry.text(), self.guests.cursorPosition(), email)
+        self.guests.entry.setText(text)
         self.guests.setCursorPosition(cursor)
+        self.guests.commit()                             # the chosen guest goes straight into the list
         self._completer.popup().hide()
 
     def set_default_duration(self, minutes: int) -> None:
@@ -213,6 +216,7 @@ class EventPreview(QWidget):
         """Red = invalid/missing, solid amber = ambiguous (confirm), dashed amber = app default."""
         mapping = {"title": self.title, "date": self.date, "start_time": self.start,
                    "end_time": self.end, "reminder": self.reminder, "attendees": self.guests}
+        mapping["attendees"] = self.guests.entry
         for key, widget in mapping.items():
             bad = key in invalid
             self._set_prop(widget, "invalid", bad)

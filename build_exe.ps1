@@ -30,7 +30,8 @@ Remove-Folder build
 & $py -m PyInstaller packaging\FloatingCalendarAssistant.spec --noconfirm --distpath build\dist --workpath build\work
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed." }
 Copy-Item README.txt $new
-if (Test-Path $old\credentials.json) { Copy-Item $old\credentials.json $new }
+$credentials = "credentials.json", "$old\credentials.json" | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($credentials) { Copy-Item $credentials $new; Write-Host "$credentials copied next to the .exe." }
 Remove-Folder $old
 New-Item -ItemType Directory -Force dist | Out-Null
 Move-Item $new $old

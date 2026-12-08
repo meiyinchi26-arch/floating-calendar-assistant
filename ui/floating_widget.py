@@ -89,6 +89,7 @@ class FloatingWidget(QWidget):
         self.setStyleSheet(STYLESHEET)
         self.setMinimumSize(520, 380)   # (width, height) lower bounds; the default is portrait, see MIN_ASPECT
         self._area: QRect | None = None
+        self._guest_rows = 0
         self.setMouseTracking(True)
 
         outer = QVBoxLayout(self)
@@ -281,7 +282,7 @@ class FloatingWidget(QWidget):
         self.resize(min(DEFAULT_WIDTH, area.width()), self.height())
         self._fit()
 
-    def _fit(self) -> None:
+    def _fit(self, grow_only: bool = False) -> None:
         """Set the height to what the current content needs (more events = taller), capped at the screen height."""
         area = self._area
         if area is None:
@@ -289,6 +290,10 @@ class FloatingWidget(QWidget):
             area = screen.availableGeometry() if screen else QRect(0, 0, 1280, 800)
         rows = len(self._slots) if len(self._slots) > 1 else 0
         self._list.setMinimumHeight(min(rows, 12) * 28 + 8 if rows else 0)
+        self.preview.updateGeometry()
+        if self.preview.layout() is not None:
+            self.preview.layout().invalidate()
+            self.preview.layout().activate()
         lay = self.layout()
         lay.invalidate()
         lay.activate()
@@ -303,7 +308,8 @@ class FloatingWidget(QWidget):
         right_need = (self.preview.sizeHint().height() + 8 + self._ack_box.sizeHint().height()) if self.preview.isVisibleTo(self) else 0
         self._list.setMinimumHeight(0)
         need = max(chrome + max(left_need, right_need) + 12, int(self.width() * MIN_ASPECT))
-        self.resize(self.width(), max(self.minimumHeight(), min(need, area.height())))
+        target = max(self.minimumHeight(), min(need, area.height()))
+        self.resize(self.width(), max(target, self.height()) if grow_only else target)
 
     def event_count(self) -> int:
         return len(self._slots)
@@ -431,6 +437,10 @@ class FloatingWidget(QWidget):
             return
         self._store_current()
         self._refresh_labels()
+        rows = len(self.preview.guests.emails())
+        if rows != self._guest_rows:                # the guest list grew or shrank: make room, never shrink the window
+            self._guest_rows = rows
+            self._fit(grow_only=True)
         self.edited.emit()
 
     def _remove_current(self) -> None:
