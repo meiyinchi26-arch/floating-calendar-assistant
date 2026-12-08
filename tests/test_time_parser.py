@@ -97,3 +97,21 @@ def test_approximate_words_are_part_of_the_time_span():
     text = "抓9:15~9:20左右公務車出發"
     (start, end), = find_time(text).spans
     assert text[start:end] == "抓9:15~9:20左右"
+
+
+@pytest.mark.parametrize("text,start,end,ambiguous", [
+    ("06:00", T(6), None, False), ("at 03:30", T(3, 30), None, False), ("從 05:15 開始", T(5, 15), None, False),
+    ("06:00-07:30", T(6), T(7, 30), False), ("01:00 到 03:00", T(1), T(3), False), ("06:00-18:00", T(6), T(18), False),
+    # AM/PM or a period word still decides
+    ("下午 03:30", T(15, 30), None, False), ("下午 01:00-03:00", T(13), T(15), False),
+    ("01:00-03:00 PM", T(13), T(15), False), ("03:30 pm", T(15, 30), None, False), ("09:00-5:00", T(9), T(17), True),
+    # no leading zero: still the business-hours guess, flagged
+    ("3:30", T(15, 30), None, True), ("6:00", T(18), None, True),
+])
+def test_leading_zero_means_24_hour_clock(text, start, end, ambiguous):
+    found = find_time(text)
+    assert (found.start, found.end, found.ambiguous) == (start, end, ambiguous)
+
+
+def test_leading_zero_follows_tonight():
+    assert find_time("08:00", "night").start == T(20)

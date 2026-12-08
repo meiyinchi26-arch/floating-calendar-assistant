@@ -9,25 +9,40 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalTime
 
 @RunWith(AndroidJUnit4::class)
 class ParserTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val core = Core(instrumentation.targetContext)
 
     @Test
     fun readsOneEvent() = runBlocking {
-        val event = Parser.parse(instrumentation.targetContext, "明天下午三點在 302 會議室開會").single()
+        val (event, check) = core.parse("明天下午三點在 302 會議室開會").single()
         assertEquals("開會", event.title)
-        assertEquals("15:00", event.startTime)
-        assertEquals("16:00", event.endTime)
+        assertEquals(LocalTime.of(15, 0), event.start)
+        assertEquals(LocalTime.of(16, 0), event.end)
+        assertTrue(check.valid)
         assertEquals("302 會議室", event.location)
         assertTrue("end_time" in event.defaulted)
+    }
+
+    @Test
+    fun theEndFollowsTheStartUntilTheUserChangesIt() = runBlocking {
+        val draft = core.parse("2099-11-20 下午三點開會").single().first
+        val later = draft.withStart(LocalTime.of(17, 30))
+        assertEquals(LocalTime.of(18, 30), later.end)
+        assertEquals(null, draft.withStart(LocalTime.of(23, 30)).end)                    // would pass midnight
+        val own = draft.withEnd(LocalTime.of(20, 0)).withStart(LocalTime.of(17, 30))
+        assertEquals(LocalTime.of(20, 0), own.end)
+        assertTrue(core.check(later).valid)
+        assertTrue("end_time" in core.check(own.withEnd(LocalTime.of(9, 0))).invalidFields)
     }
 
     /** The same file is checked by tests/test_api.py on Windows, so both apps read a text the same way. */
     @Test
     fun matchesTheCasesSharedWithWindows() = runBlocking {
-        Parser.parse(instrumentation.targetContext, "")                       // starts Python
+        core.parse("")                       // starts Python
         val file = instrumentation.context.assets.open("parse_cases.json").bufferedReader().readText()
         val json = Python.getInstance().getModule("json")
         val api = Python.getInstance().getModule("core.api")

@@ -1,4 +1,4 @@
-"""Rewrite the expected results in tests/golden/parse_cases.json after an intended change of the parsing rules.
+"""Rewrite the expected results in tests/shared/parse_cases.json after an intended change of the parsing rules.
 
     python tools/update_golden.py        # then review the difference with git diff
 
@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 
 from core import api  # noqa: E402
 
-PATH = ROOT / "tests" / "golden" / "parse_cases.json"
+PATH = ROOT / "tests" / "shared" / "parse_cases.json"
 
 
 def main() -> None:

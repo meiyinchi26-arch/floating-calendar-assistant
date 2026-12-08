@@ -23,8 +23,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // The parsing cases the Windows tests check too (tests/golden/parse_cases.json).
-    sourceSets["androidTest"].assets.directories.add("../../tests/golden")
+    // Used by the Windows tests too: the parsing cases and the stand-in for Google Calendar.
+    sourceSets["androidTest"].assets.directories.add("../../tests/shared")
 }
 
 // The Python code is not duplicated: ../../core is copied into the build, under its package name.
@@ -49,7 +49,12 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.12.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.10.0")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")       // Google sign-in
 
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.06.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }

@@ -3,8 +3,8 @@
 Rules
   * 12/24-hour conversion handles noon (12 PM / 中午12點 = 12:00) and midnight (12 AM = 00:00).
   * A time with no AM/PM or period word ("3點", "at 3") gets a business-hours guess (1-6 -> PM,
-    7-11 -> AM) and is flagged ambiguous. "HH:MM" is read as a 24-hour clock except 1:00-6:59,
-    which is also flagged. A missing time is never invented.
+    7-11 -> AM) and is flagged ambiguous. "HH:MM" is read as a 24-hour clock except 1:00-6:59 without
+    a leading zero, which is also flagged ("3:30" -> 15:30, but "03:30" is 03:30). A missing time is never invented.
   * HHMM without a colon ("0900", "1330", "0900-1030") is a 24-hour clock, but only when the context says
     "time": the number starts a line, follows a time word (時間/開始/at/from...), is followed by an event
     word, or forms a range. Codes ("會議室 0900", "專案編號 1030", "1030 會議室") are never times, and
@@ -99,6 +99,7 @@ class _T:
     period: Optional[str] = None   # dawn/morning/noon/afternoon/evening/night/midnight
     ap: Optional[str] = None       # "am" / "pm"
     colon: bool = False
+    zero: bool = False             # written with a leading zero ("06:00"): a 24-hour clock unless AM/PM is given
     special: Optional[str] = None  # "midnight" for the English word
     exact: bool = False            # HHMM: an explicit 24-hour clock, never guessed
 
@@ -154,7 +155,7 @@ def _resolve_one(t: _T, default_period: Optional[str]) -> Optional[tuple[int, bo
     if h >= 13 or h == 0:
         return h, False, False
     if t.colon:
-        return (h, False, False) if (h == 12 or 7 <= h <= 11) else (h + 12, True, False)
+        return (h, False, False) if (t.zero or h == 12 or 7 <= h <= 11) else (h + 12, True, False)
     if h == 12:
         return 12, True, False
     return (h + 12 if h <= 6 else h), True, False
@@ -313,7 +314,11 @@ def _zh_t(m: re.Match, s: str) -> Optional[_T]:
     elif g.get("mm" + s):
         minute = int(g["mm" + s])
     period = _PERIOD_CLASS.get(g.get("p" + s) or "") if s in ("", "1", "2") else None
-    return _T(h, minute, period, None, colon=bool(g.get("mm" + s)))
+    return _T(h, minute, period, None, colon=bool(g.get("mm" + s)), zero=_zero(m.group("h" + s)))
+
+
+def _zero(hour: str) -> bool:
+    return len(hour) == 2 and hour[0] == "0"
 
 
 def _ap(value: Optional[str]) -> Optional[str]:
@@ -368,8 +373,8 @@ def _handle(kind: str, m: re.Match, default_period: Optional[str]):
         if not (ap1 or ap2 or (g["m1"] and g["m2"])):
             return None  # e.g. "10 to 12 people"
         period = _period_en(m)
-        t1 = _T(int(g["h1"]), int(g["m1"] or 0), period, ap1, colon=bool(g["m1"]))
-        t2 = _T(int(g["h2"]), int(g["m2"] or 0), period, ap2, colon=bool(g["m2"]))
+        t1 = _T(int(g["h1"]), int(g["m1"] or 0), period, ap1, colon=bool(g["m1"]), zero=_zero(g["h1"]))
+        t2 = _T(int(g["h2"]), int(g["m2"] or 0), period, ap2, colon=bool(g["m2"]), zero=_zero(g["h2"]))
         return _resolve_pair(t1, t2, default_period, label)
     g = m.groupdict()
     if kind == "en_single":
@@ -380,11 +385,11 @@ def _handle(kind: str, m: re.Match, default_period: Optional[str]):
         elif g.get("h"):
             t = _T(int(g["h"]), int(g["m"] or 0), _period_en(m), _ap(g["ap"]), colon=bool(g["m"]))
         elif g.get("h24"):
-            t = _T(int(g["h24"]), int(g["m24"]), _period_en(m), None, colon=True)
+            t = _T(int(g["h24"]), int(g["m24"]), _period_en(m), None, colon=True, zero=_zero(g["h24"]))
         else:
             t = _T(int(g["hb"]), 0, _period_en(m), None)
     else:  # en_bare: "at 3"
-        t = _T(int(g["h"]), int(g["m"] or 0), _period_en(m), None, colon=bool(g["m"]))
+        t = _T(int(g["h"]), int(g["m"] or 0), _period_en(m), None, colon=bool(g["m"]), zero=_zero(g["h"]))
     r = _resolve_one(t, default_period)
     return (_clock(r[0], t.m), None, r[1], [], r[2]) if r and _clock(r[0], t.m) else None
 

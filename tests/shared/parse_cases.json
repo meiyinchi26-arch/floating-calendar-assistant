@@ -1448,5 +1448,132 @@
     }
    }
   ]
+ },
+ {
+  "now": "2026-12-31T23:50",
+  "text": "1/1 06:00 看日出",
+  "expected": [
+   {
+    "title": "看日出",
+    "date": "2027-01-01",
+    "start_time": "06:00",
+    "end_time": "07:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "“1/1” has already passed this year; assumed next year (2027-01-01).",
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "12/25 下午 03:30-05:00 交換禮物",
+  "expected": [
+   {
+    "title": "交換禮物",
+    "date": "2026-12-25",
+    "start_time": "15:30",
+    "end_time": "17:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.8,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "明天 3:30 開會",
+  "expected": [
+   {
+    "title": "開會",
+    "date": "2026-11-19",
+    "start_time": "15:30",
+    "end_time": "16:30",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "“3:30” has no clear AM/PM; assumed 15:30. Please check."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "start_time"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
  }
 ]

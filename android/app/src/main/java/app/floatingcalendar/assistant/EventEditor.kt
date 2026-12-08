@@ -1,0 +1,352 @@
+package app.floatingcalendar.assistant
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/M/d（EEE）", Locale.TRADITIONAL_CHINESE)
+
+/** The events found in the text, editable, with the calendar to use and the button that creates them. */
+@Composable
+fun EventEditor(model: EventsViewModel, modifier: Modifier = Modifier) {
+    val signIn = rememberLauncherForActivityResult(StartIntentSenderForResult()) { model.onScreenResult(it.data) }
+    val screen = model.screenToOpen
+    LaunchedEffect(screen) {
+        if (screen != null) {
+            model.onScreenOpened()
+            signIn.launch(IntentSenderRequest.Builder(screen.intentSender).build())
+        }
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when (model.phase) {
+            Phase.READING -> Text(stringResource(R.string.reading))
+            Phase.READY -> if (model.items.isEmpty()) Text(stringResource(R.string.nothing_found)) else Events(model)
+            Phase.EMPTY, Phase.FAILED -> Unit
+        }
+        model.message?.let {
+            val lines = listOf(stringResource(it.id), it.detail).filter(String::isNotBlank)
+            Text(lines.joinToString("\n"), color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun Events(model: EventsViewModel) {
+    val several = model.items.size > 1
+    if (several) {
+        Text(stringResource(R.string.found_events, model.items.size), style = MaterialTheme.typography.titleSmall)
+    }
+    model.items.forEach { EventCard(it, several, model) }
+
+    val done = model.items.count { it.done }
+    if (done > 0) {
+        Text(
+            stringResource(R.string.added_events, done),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+    if (model.items.all { it.done }) return
+    CalendarChoice(model)
+    val count = model.remaining.size
+    Button(onClick = model::create, Modifier.fillMaxWidth(), enabled = model.canCreate) {
+        Text(
+            when {
+                model.creating -> stringResource(R.string.creating)
+                done > 0 -> stringResource(R.string.create_remaining, count)
+                several -> stringResource(R.string.create_several, count)
+                else -> stringResource(R.string.create)
+            }
+        )
+    }
+    if (model.remaining.any { it.check?.valid == false }) Note(stringResource(R.string.not_ready))
+}
+
+@Composable
+private fun CalendarChoice(model: EventsViewModel) {
+    if (model.calendars.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    val chosen = model.calendars.firstOrNull { it.id == model.calendarId } ?: model.calendars.firstOrNull { it.primary }
+    Box {
+        OutlinedButton(onClick = { open = true }, Modifier.fillMaxWidth(), enabled = !model.creating) {
+            Text(stringResource(R.string.calendar, chosen?.name.orEmpty()))
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            model.calendars.forEach { calendar ->
+                DropdownMenuItem(
+                    text = { Text(calendar.name) },
+                    onClick = {
+                        open = false
+                        model.chooseCalendar(if (calendar.primary) "primary" else calendar.id)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventCard(item: Item, several: Boolean, model: EventsViewModel) {
+    val key = item.draft.key
+    var open by rememberSaveable(key) { mutableStateOf(!several) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (several || item.done) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (several && !item.done) {
+                        Checkbox(item.included, { model.include(key, it) }, enabled = !model.creating)
+                    }
+                    Summary(item, Modifier.weight(1f))
+                    if (!item.done) {
+                        TextButton(onClick = { open = !open }) {
+                            Text(stringResource(if (open) R.string.collapse else R.string.edit))
+                        }
+                    }
+                }
+            }
+            if (open && !item.done) Fields(item, !model.creating) { model.edit(key, it) }
+            val result = item.result
+            if (result?.done == true && result.link.startsWith("https://")) {
+                val browser = LocalUriHandler.current
+                TextButton(onClick = { browser.openUri(result.link) }) { Text(stringResource(R.string.open_in_google)) }
+            } else if (result != null && !result.done) {
+                Text(result.error, color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Summary(item: Item, modifier: Modifier) {
+    val draft = item.draft
+    val time = when {
+        draft.allDay -> stringResource(R.string.all_day)
+        draft.start == null -> stringResource(R.string.no_time)
+        else -> listOfNotNull(draft.start, draft.end).joinToString(" – ")
+    }
+    Column(modifier) {
+        Text(draft.title.ifBlank { stringResource(R.string.no_title) }, style = MaterialTheme.typography.titleLarge)
+        Text(draft.date?.format(DATE_FORMAT) ?: stringResource(R.string.no_date))
+        Text(time)
+        if (draft.location.isNotBlank()) Text(draft.location)
+        when (item.result?.status) {
+            "created" -> Text(stringResource(R.string.added), color = MaterialTheme.colorScheme.primary)
+            "exists" -> Text(stringResource(R.string.already_there), color = MaterialTheme.colorScheme.primary)
+            else -> if (item.included && item.check?.valid == false) {
+                Text(stringResource(R.string.needs_attention), color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Fields(item: Item, enabled: Boolean, edit: ((Draft) -> Draft) -> Unit) {
+    val draft = item.draft
+    val invalid = item.check?.invalidFields.orEmpty()
+
+    /** The remark under a field: a guess to check, or a default. */
+    @Composable
+    fun remark(key: String): String? = when (key) {
+        in draft.ambiguous -> stringResource(R.string.check)
+        in draft.defaulted -> stringResource(R.string.is_default)
+        else -> null
+    }
+
+    InputField(R.string.label_title, draft.title, enabled, "title" in invalid) { v -> edit { it.copy(title = v) } }
+    DateField(draft.date, enabled, "date" in invalid, remark("date")) { v -> edit { it.withDate(v) } }
+    Toggle(R.string.all_day, draft.allDay, enabled) { v -> edit { it.withAllDay(v) } }
+    if (!draft.allDay) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val half = Modifier.weight(1f)
+            TimeField(R.string.label_start, draft.start, enabled, "start_time" in invalid, remark("start_time"), half) { v ->
+                edit { it.withStart(v) }
+            }
+            TimeField(R.string.label_end, draft.end, enabled, "end_time" in invalid, remark("end_time"), half) { v ->
+                edit { it.withEnd(v) }
+            }
+        }
+    }
+    InputField(R.string.label_location, draft.location, enabled, false, remark("location")) { v ->
+        edit { it.withLocation(v) }
+    }
+    InputField(
+        R.string.label_guests, draft.guests, enabled, "attendees" in invalid, remark("attendees"), KeyboardType.Email,
+    ) { v -> edit { it.withGuests(v) } }
+    if (draft.guests.isNotBlank()) {
+        Toggle(R.string.send_invitations, draft.invite, enabled) { v -> edit { it.copy(invite = v) } }
+    }
+    InputField(R.string.label_description, draft.description, enabled, false, singleLine = false) { v ->
+        edit { it.copy(description = v) }
+    }
+    Note(stringResource(R.string.reminder, draft.reminder))
+    item.check?.errors.orEmpty().forEach { Text(it, color = MaterialTheme.colorScheme.error) }
+    (draft.warnings + item.check?.warnings.orEmpty()).distinct().forEach { Note(it) }
+    if (draft.ambiguous.isNotEmpty()) {
+        Toggle(R.string.acknowledge, draft.acknowledged, enabled) { v -> edit { it.copy(acknowledged = v) } }
+    }
+}
+
+@Composable
+private fun InputField(
+    label: Int,
+    value: String,
+    enabled: Boolean,
+    error: Boolean,
+    remark: String? = null,
+    keyboard: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value, onChange, Modifier.fillMaxWidth(),
+        enabled = enabled,
+        isError = error,
+        singleLine = singleLine,
+        label = { Text(stringResource(label)) },
+        supportingText = remark?.let { { Remark(it) } },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+    )
+}
+
+/** Looks like a text field, but opens a picker. */
+@Composable
+private fun PickerField(
+    label: Int,
+    value: String,
+    enabled: Boolean,
+    error: Boolean,
+    remark: String?,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Box(modifier) {
+        OutlinedTextField(
+            value, {}, Modifier.fillMaxWidth(),
+            enabled = enabled,
+            readOnly = true,
+            isError = error,
+            singleLine = true,
+            label = { Text(stringResource(label)) },
+            supportingText = remark?.let { { Remark(it) } },
+        )
+        val action = stringResource(label)
+        Box(Modifier.matchParentSize().clickable(enabled, onClickLabel = action, role = Role.Button, onClick = onClick))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateField(date: LocalDate?, enabled: Boolean, error: Boolean, remark: String?, onPick: (LocalDate) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val shown = date?.format(DATE_FORMAT) ?: stringResource(R.string.no_date)
+    PickerField(R.string.label_date, shown, enabled, error, remark, Modifier.fillMaxWidth()) { open = true }
+    if (!open) return
+    // The picker counts in UTC days.
+    val state = rememberDatePickerState((date ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    DatePickerDialog(
+        onDismissRequest = { open = false },
+        confirmButton = {
+            TextButton(onClick = {
+                open = false
+                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+            }) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+    ) { DatePicker(state) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeField(
+    label: Int,
+    time: LocalTime?,
+    enabled: Boolean,
+    error: Boolean,
+    remark: String?,
+    modifier: Modifier,
+    onPick: (LocalTime) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    PickerField(label, time?.toString() ?: stringResource(R.string.no_time), enabled, error, remark, modifier) { open = true }
+    if (!open) return
+    val state = rememberTimePickerState(time?.hour ?: 9, time?.minute ?: 0, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(label)) },
+        text = { TimePicker(state) },
+        confirmButton = {
+            TextButton(onClick = {
+                open = false
+                onPick(LocalTime.of(state.hour, state.minute))
+            }) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun Toggle(label: Int, value: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(value, onCheckedChange = null, enabled = enabled)
+        Text(stringResource(label))
+    }
+}
+
+@Composable
+private fun Remark(text: String) = Text(text, color = MaterialTheme.colorScheme.tertiary)
+
+@Composable
+private fun Note(text: String) =
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

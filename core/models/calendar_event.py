@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Optional
 
 
@@ -32,6 +32,17 @@ class CalendarEvent:
     warnings: list[str] = field(default_factory=list)
     defaulted_fields: set[str] = field(default_factory=set)
     ambiguous_fields: set[str] = field(default_factory=set)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "CalendarEvent":
+        """The reverse of ``to_dict`` (missing keys get their defaults). Raises ValueError for a malformed date or time."""
+        names = {f.name for f in fields(cls)}
+        values = {k: v for k, v in data.items() if k in names and v is not None}
+        for key, convert in (("date", dt.date.fromisoformat), ("start_time", dt.time.fromisoformat),
+                             ("end_time", dt.time.fromisoformat), ("defaulted_fields", set), ("ambiguous_fields", set)):
+            if key in values:
+                values[key] = convert(values[key])
+        return cls(**values)
 
     def to_dict(self) -> dict:
         """JSON-friendly representation (the unified parser output structure)."""

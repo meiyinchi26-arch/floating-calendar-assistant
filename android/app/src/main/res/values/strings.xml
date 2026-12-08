@@ -8,17 +8,54 @@
     <string name="paste">貼上</string>
     <string name="read_text">解析</string>
     <string name="close">關閉</string>
+    <string name="ok">確定</string>
+    <string name="cancel">取消</string>
+    <string name="edit">編輯</string>
+    <string name="collapse">收合</string>
+
     <string name="reading">解析中…</string>
     <string name="nothing_found">沒有文字可以解析。</string>
-    <string name="failed">解析時發生錯誤：%1$s</string>
+    <string name="failed">解析時發生錯誤。</string>
+    <string name="unexpected">發生錯誤。</string>
     <string name="found_events">找到 %1$d 個活動</string>
-    <string name="no_title">（沒有標題）</string>
+
+    <string name="label_title">標題</string>
     <string name="label_date">日期</string>
-    <string name="label_time">時間</string>
+    <string name="label_start">開始</string>
+    <string name="label_end">結束</string>
     <string name="label_location">地點</string>
-    <string name="label_guests">來賓</string>
+    <string name="label_guests">來賓（電子郵件）</string>
+    <string name="label_description">說明</string>
+    <string name="reminder">提醒：%1$d 分鐘前</string>
     <string name="all_day">整天</string>
-    <string name="not_found">沒有找到</string>
+    <string name="send_invitations">寄送邀請信給來賓</string>
+    <string name="no_title">（沒有標題）</string>
+    <string name="no_date">未設定日期</string>
+    <string name="no_time">未設定</string>
     <string name="check">請確認</string>
-    <string name="default_end">結束時間是預設值</string>
+    <string name="is_default">預設值</string>
+    <string name="acknowledge">我已確認標示「請確認」的欄位</string>
+    <string name="needs_attention">需要補充或確認</string>
+    <string name="not_ready">還有活動需要補充或確認。</string>
+
+    <string name="calendar">行事曆：%1$s</string>
+    <string name="create">建立</string>
+    <string name="create_several">建立 %1$d 個活動</string>
+    <string name="create_remaining">建立剩下的 %1$d 個</string>
+    <string name="creating">建立中…</string>
+    <string name="create_failed">沒有建立，發生錯誤。</string>
+    <string name="added">已加入</string>
+    <string name="already_there">先前已加入，沒有重複建立</string>
+    <string name="added_events">已加入 %1$d 個活動</string>
+    <string name="open_in_google">在 Google 日曆開啟</string>
+
+    <string name="sign_in">登入 Google</string>
+    <string name="sign_out">登出</string>
+    <string name="signed_in_as">已登入：%1$s</string>
+    <string name="sign_in_cancelled">沒有完成 Google 登入。</string>
+    <string name="sign_in_incomplete">需要同意兩項日曆權限才能建立活動，請再登入一次並全部勾選。</string>
+    <string name="sign_in_offline">無法連線到 Google，請檢查網路。</string>
+    <string name="sign_in_not_set_up">Google 不認得這個 App。請依 docs/ANDROID_GOOGLE_SETUP.md 建立 Android 用戶端。</string>
+    <string name="sign_in_failed">無法登入 Google。</string>
+    <string name="google_says">Google 日曆回應錯誤。</string>
 </resources>

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions on purpose: the text is read on the phone and this version cannot even reach the network. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for Google Calendar: list the calendars, create the events the user confirmed. Text is read on the phone. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

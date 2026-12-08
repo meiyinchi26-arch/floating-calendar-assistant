@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,11 +21,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -32,11 +35,13 @@ import androidx.compose.ui.unit.dp
 
 /** The screen behind the app icon: explains the selection menu and lets the user paste text. */
 class MainActivity : ComponentActivity() {
+    private val model by viewModels<EventsViewModel>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            AppTheme { Surface(Modifier.fillMaxSize()) { PasteScreen(::clipboardText) } }
+            AppTheme { Surface(Modifier.fillMaxSize()) { PasteScreen(model, ::clipboardText) } }
         }
     }
 
@@ -47,9 +52,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PasteScreen(clipboardText: () -> String) {
+private fun PasteScreen(model: EventsViewModel, clipboardText: () -> String) {
     var input by rememberSaveable { mutableStateOf("") }
-    var submitted by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
 
     Column(
@@ -70,10 +74,27 @@ private fun PasteScreen(clipboardText: () -> String) {
             OutlinedButton(onClick = { clipboardText().let { if (it.isNotBlank()) input = it } }) {
                 Text(stringResource(R.string.paste))
             }
-            Button(onClick = { focus.clearFocus(); submitted = input }, enabled = input.isNotBlank()) {
+            Button(
+                onClick = { focus.clearFocus(); model.open(input, again = true) },
+                enabled = input.isNotBlank() && !model.creating,
+            ) {
                 Text(stringResource(R.string.read_text))
             }
         }
-        submitted?.let { EventResults(it) }
+        EventEditor(model)
+        Account(model)
+    }
+}
+
+@Composable
+private fun Account(model: EventsViewModel) {
+    val email = model.account
+    if (email != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.signed_in_as, email), Modifier.weight(1f))
+            TextButton(onClick = model::signOut, enabled = !model.creating) { Text(stringResource(R.string.sign_out)) }
+        }
+    } else if (model.google != Google.UNKNOWN) {
+        OutlinedButton(onClick = model::signIn, enabled = !model.creating) { Text(stringResource(R.string.sign_in)) }
     }
 }

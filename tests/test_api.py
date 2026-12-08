@@ -5,7 +5,7 @@ import pytest
 
 from core import api
 
-CASES = json.loads((Path(__file__).parent / "golden" / "parse_cases.json").read_text(encoding="utf-8"))
+CASES = json.loads((Path(__file__).parent / "shared" / "parse_cases.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("case", CASES, ids=range(len(CASES)))

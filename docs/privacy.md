@@ -1,10 +1,12 @@
 # Privacy policy - Floating Calendar Assistant
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-12-08_
 
 ## What the app does
 Floating Calendar Assistant is a desktop application that runs on your Windows computer. When you press the hotkey it reads
 the text you selected, finds a possible calendar event in it, and, after you confirm, creates that event in your Google Calendar.
+
+The Android app does the same on your phone with text you select, share or paste. See "Android app" below for the differences.
 
 ## Data the app accesses
 - **Selected text**: copied through the clipboard only when you press the hotkey, then parsed locally on your computer.
@@ -19,6 +21,13 @@ the text you selected, finds a possible calendar event in it, and, after you con
 ## Where data is stored
 Everything is stored locally on your computer: settings, the guest suggestion list, a log file, and the Google sign-in token
 (in the Windows credential store). The developer operates no server and receives no data from the app.
+
+## Android app
+- It receives only the text you send to it: with "加入行事曆" in the text selection menu, with Share, or with the Paste button.
+  The text is parsed on the phone and is not uploaded; only events you confirm are sent to Google.
+- It uses the same two Google permissions. Sign-in and tokens are handled by Google Play services on the phone.
+- It stores only the calendar you chose last. It does not keep guest addresses.
+- You can sign out on the app's main screen; uninstalling the app removes its data.
 
 ## Sharing
 Data is sent only to Google (to create the event you confirmed). It is not sold, shared with third parties, or used for
