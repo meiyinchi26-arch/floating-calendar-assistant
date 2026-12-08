@@ -53,7 +53,11 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         private set
     var calendars by mutableStateOf(emptyList<GoogleCalendar>())
         private set
-    var calendarId by mutableStateOf("primary")
+    var prefs by mutableStateOf(Prefs.DEFAULT)
+        private set
+
+    /** While [creating]: how many of how many have an answer. */
+    var progress by mutableStateOf(0 to 0)
         private set
 
     /** Google's sign-in screen, to be opened by the activity (which then calls [onScreenOpened]). */
@@ -69,11 +73,20 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     private var reading: Job? = null
     private var createAfterSignIn = false
 
+    private val loading = viewModelScope.launch { guarded { prefs = core.loadPrefs() } }
+
     init {
         viewModelScope.launch {
-            guarded { calendarId = core.chosenCalendar() }
+            loading.join()
             connect(ask = false)
         }
+    }
+
+    /** Change settings; they apply to the next text that is read. */
+    fun change(next: Prefs) {
+        val changes = next.changesFrom(prefs)
+        prefs = next
+        viewModelScope.launch { guarded { core.savePrefs(changes) } }
     }
 
     // -- text and edits ------------------------------------------------------------------------------
@@ -90,7 +103,8 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         reading?.cancel()
         reading = viewModelScope.launch {
             try {
-                items = core.parse(newText).map { (draft, check) -> Item(draft, check) }
+                loading.join()
+                items = core.parse(newText, prefs).map { (draft, check) -> Item(draft, check) }
                 phase = Phase.READY
             } catch (e: CancellationException) {
                 throw e
@@ -109,7 +123,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         replace(key) { it.copy(draft = draft, check = null, result = null) }
         viewModelScope.launch {
             guarded {
-                val check = core.check(draft)
+                val check = core.check(draft, prefs)
                 replace(key) { if (it.draft == draft) it.copy(check = check) else it } // else: edited again since
             }
         }
@@ -117,6 +131,16 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     fun include(key: Int, value: Boolean) {
         if (!creating) replace(key) { it.copy(included = value) }
+    }
+
+    fun remove(key: Int) {
+        if (!creating) items = items.filter { it.draft.key != key || it.done }
+    }
+
+    /** Give the guests and the color of this event to all others that are not created yet. */
+    fun copyGuestsAndColor(key: Int) {
+        val source = items.firstOrNull { it.draft.key == key }?.draft ?: return
+        items.filter { it.draft.key != key }.forEach { other -> edit(other.draft.key) { it.withGuestsAndColorOf(source) } }
     }
 
     private fun replace(key: Int, change: (Item) -> Item) {
@@ -141,10 +165,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         }
     }
 
-    fun chooseCalendar(id: String) {
-        calendarId = id
-        viewModelScope.launch { guarded { core.chooseCalendar(id) } }
-    }
+    fun chooseCalendar(id: String) = change(prefs.copy(calendarId = id))
 
     /** Get the list of calendars. Google's screen and errors are shown only if the user asked for it ([ask]). */
     private suspend fun connect(ask: Boolean) {
@@ -216,7 +237,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
             }
             if (list.error.isEmpty()) {
                 calendars = list.calendars
-                if (calendarId != "primary" && calendars.none { it.id == calendarId }) chooseCalendar("primary")
+                if (prefs.calendarId != "primary" && calendars.none { it.id == prefs.calendarId }) chooseCalendar("primary")
             } else if (report) {
                 message = Message(R.string.google_says, list.error)
             }
@@ -244,7 +265,13 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
                     }
                     google = Google.SIGNED_IN
                     val drafts = remaining.map { it.draft }
-                    val results = core.createEvents(token, drafts, calendarId, saved.get<String>(NONCE)!!)
+                    progress = 0 to drafts.size
+                    val results = core.createEvents(token, drafts, prefs, saved.get<String>(NONCE)!!) { r ->
+                        viewModelScope.launch { // back to the main thread
+                            replace(r.key) { it.copy(result = r) }
+                            progress = progress.first + 1 to progress.second
+                        }
+                    }
                     results.forEach { r -> replace(r.key) { it.copy(result = r) } }
                     if (results.none { it.needsSignIn }) break
                     access.discard(token)

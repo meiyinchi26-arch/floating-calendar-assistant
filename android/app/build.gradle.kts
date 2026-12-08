@@ -4,6 +4,13 @@ plugins {
     id("com.chaquo.python")
 }
 
+// The version of both apps is in core/config.py: "1.2.3" becomes versionCode 10203.
+val appVersion = Regex("APP_VERSION = \"(\\d+)\\.(\\d+)\\.(\\d+)\"").find(rootProject.file("../core/config.py").readText())!!
+    .groupValues.drop(1).map(String::toInt)
+
+// The release key is not in the repository; docs/RELEASE.md says how GitHub gets it. Without it the release APK is unsigned.
+val releaseKey: String? = System.getenv("FCA_KEYSTORE")?.ifBlank { null }
+
 android {
     namespace = "app.floatingcalendar.assistant"
     compileSdk = 36
@@ -13,12 +20,27 @@ android {
         applicationId = "app.floatingcalendar.assistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = appVersion[0] * 10000 + appVersion[1] * 100 + appVersion[2]
+        versionName = appVersion.joinToString(".")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }      // phones; the emulator
+        // Phones; the emulator. "-PphoneOnly" leaves the second one out of a release.
+        ndk { abiFilters += if (project.hasProperty("phoneOnly")) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64") }
     }
-    buildFeatures { compose = true }
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = file(releaseKey)
+            storePassword = System.getenv("FCA_KEYSTORE_PASSWORD")
+            keyAlias = "release"
+            keyPassword = storePassword
+        }
+    }
+    buildTypes {
+        release { signingConfig = signingConfigs.findByName("release") }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

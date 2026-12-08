@@ -104,8 +104,40 @@ def test_check_follows_the_edits():
     assert json.loads(api.check(json.dumps(all_day)))["is_valid"]
 
 
-def test_chosen_calendar_is_remembered(tmp_path):
+def test_results_are_reported_one_by_one(google):
+    seen = []
+    items = drafts()
+    results = api.create_events("good-token", json.dumps(items), "primary", "n",
+                                on_result=lambda r: seen.append((json.loads(r), len(google.events))))
+    assert [r for r, _ in seen] == json.loads(results)
+    assert [count for _, count in seen] == [1, 2]
+
+
+def test_settings_are_remembered(tmp_path):
     path = str(tmp_path / "settings.json")
-    assert api.get_calendar(path) == "primary"
-    api.set_calendar(path, "work")
-    assert api.get_calendar(path) == "work"
+    first = json.loads(api.load_settings(path))
+    assert first["calendar_id"] == "primary" and first["timezone"] in first["timezones"]
+    api.save_settings(path, json.dumps({"calendar_id": "work"}))
+    api.save_settings(path, json.dumps({"reminder_minutes": 30, "timezone": "Asia/Seoul", "default_color_id": "99"}))
+    saved = json.loads(api.load_settings(path))
+    assert (saved["calendar_id"], saved["reminder_minutes"], saved["default_color_id"]) == ("work", 30, "")
+    assert saved["timezones"][0] == "Asia/Seoul"
+
+
+@pytest.mark.parametrize("changes", [{"reminder_minutes": -1}, {"timezone": "Asia/Nowhere"}, {"save": 1, "nonsense": 2}])
+def test_a_bad_setting_changes_nothing(tmp_path, changes):
+    path = str(tmp_path / "settings.json")
+    before = api.load_settings(path)
+    with pytest.raises(ValueError):
+        api.save_settings(path, json.dumps({"calendar_id": "work", **changes}))
+    assert api.load_settings(path) == before
+
+
+def test_settings_reach_the_created_event(google):
+    found = json.loads(api.parse("2099-11-20 下午三點開會", None, "Asia/Tokyo", 90, 30, "11"))
+    results = api.create_events("good-token", json.dumps([{"key": 0, "draft": found[0]}]), "primary", "n", "Asia/Tokyo", 90)
+    assert json.loads(results)[0]["status"] == "created"
+    body, = google.events.values()
+    assert body["start"] == {"dateTime": "2099-11-20T15:00:00", "timeZone": "Asia/Tokyo"}
+    assert body["end"]["dateTime"] == "2099-11-20T16:30:00"
+    assert body["reminders"]["overrides"] == [{"method": "popup", "minutes": 30}] and body["colorId"] == "11"

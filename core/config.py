@@ -1,7 +1,11 @@
 """Constants shared by every platform."""
 from __future__ import annotations
 
+APP_VERSION = "1.0.0"  # of the Windows and the Android app; a release is the git tag "v" + this (see docs/RELEASE.md)
+
 DEFAULT_TIMEZONE = "Asia/Taipei"
+COMMON_TIMEZONES = ("Asia/Taipei", "Asia/Tokyo", "Asia/Hong_Kong", "Asia/Singapore", "UTC",
+                    "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles")
 DEFAULT_DURATION_MINUTES = 60
 DEFAULT_REMINDER_MINUTES = 10
 # Minimum scopes: create events (+ guests) and list calendars for the picker. Nothing else.

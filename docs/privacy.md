@@ -26,7 +26,7 @@ Everything is stored locally on your computer: settings, the guest suggestion li
 - It receives only the text you send to it: with "加入行事曆" in the text selection menu, with Share, or with the Paste button.
   The text is parsed on the phone and is not uploaded; only events you confirm are sent to Google.
 - It uses the same two Google permissions. Sign-in and tokens are handled by Google Play services on the phone.
-- It stores only the calendar you chose last. It does not keep guest addresses.
+- It stores only its settings: default length, reminder, color, time zone and the calendar you chose last. It does not keep guest addresses.
 - You can sign out on the app's main screen; uninstalling the app removes its data.
 
 ## Sharing

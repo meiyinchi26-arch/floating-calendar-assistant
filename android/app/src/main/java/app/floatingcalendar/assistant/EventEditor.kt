@@ -98,6 +98,8 @@ private fun Events(model: EventsViewModel) {
     Button(onClick = model::create, Modifier.fillMaxWidth(), enabled = model.canCreate) {
         Text(
             when {
+                model.creating && model.progress.second > 1 ->
+                    stringResource(R.string.creating_several, model.progress.first, model.progress.second)
                 model.creating -> stringResource(R.string.creating)
                 done > 0 -> stringResource(R.string.create_remaining, count)
                 several -> stringResource(R.string.create_several, count)
@@ -112,7 +114,7 @@ private fun Events(model: EventsViewModel) {
 private fun CalendarChoice(model: EventsViewModel) {
     if (model.calendars.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    val chosen = model.calendars.firstOrNull { it.id == model.calendarId } ?: model.calendars.firstOrNull { it.primary }
+    val chosen = model.calendars.firstOrNull { it.id == model.prefs.calendarId } ?: model.calendars.firstOrNull { it.primary }
     Box {
         OutlinedButton(onClick = { open = true }, Modifier.fillMaxWidth(), enabled = !model.creating) {
             Text(stringResource(R.string.calendar, chosen?.name.orEmpty()))
@@ -143,14 +145,27 @@ private fun EventCard(item: Item, several: Boolean, model: EventsViewModel) {
                         Checkbox(item.included, { model.include(key, it) }, enabled = !model.creating)
                     }
                     Summary(item, Modifier.weight(1f))
-                    if (!item.done) {
+                    if (several && !item.done) {
                         TextButton(onClick = { open = !open }) {
                             Text(stringResource(if (open) R.string.collapse else R.string.edit))
                         }
                     }
                 }
             }
-            if (open && !item.done) Fields(item, !model.creating) { model.edit(key, it) }
+            // The only one left, after removing the others, is always open.
+            if ((open || !several) && !item.done) {
+                Fields(item, !model.creating) { model.edit(key, it) }
+                if (several) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(onClick = { model.copyGuestsAndColor(key) }, enabled = !model.creating) {
+                            Text(stringResource(R.string.copy_to_others))
+                        }
+                        TextButton(onClick = { model.remove(key) }, enabled = !model.creating) {
+                            Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
             val result = item.result
             if (result?.done == true && result.link.startsWith("https://")) {
                 val browser = LocalUriHandler.current
@@ -224,7 +239,8 @@ private fun Fields(item: Item, enabled: Boolean, edit: ((Draft) -> Draft) -> Uni
     InputField(R.string.label_description, draft.description, enabled, false, singleLine = false) { v ->
         edit { it.copy(description = v) }
     }
-    Note(stringResource(R.string.reminder, draft.reminder))
+    ReminderField(R.string.label_reminder, draft.reminder, enabled, remark("reminder")) { v -> edit { it.withReminder(v) } }
+    ColorField(R.string.label_color, draft.colorId, enabled) { v -> edit { it.copy(colorId = v) } }
     item.check?.errors.orEmpty().forEach { Text(it, color = MaterialTheme.colorScheme.error) }
     (draft.warnings + item.check?.warnings.orEmpty()).distinct().forEach { Note(it) }
     if (draft.ambiguous.isNotEmpty()) {
@@ -256,13 +272,14 @@ private fun InputField(
 
 /** Looks like a text field, but opens a picker. */
 @Composable
-private fun PickerField(
+fun PickerField(
     label: Int,
     value: String,
     enabled: Boolean,
     error: Boolean,
     remark: String?,
     modifier: Modifier,
+    leading: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     Box(modifier) {
@@ -273,6 +290,7 @@ private fun PickerField(
             isError = error,
             singleLine = true,
             label = { Text(stringResource(label)) },
+            leadingIcon = leading,
             supportingText = remark?.let { { Remark(it) } },
         )
         val action = stringResource(label)
@@ -348,5 +366,5 @@ private fun Toggle(label: Int, value: Boolean, enabled: Boolean, onChange: (Bool
 private fun Remark(text: String) = Text(text, color = MaterialTheme.colorScheme.tertiary)
 
 @Composable
-private fun Note(text: String) =
+fun Note(text: String) =
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

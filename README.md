@@ -5,6 +5,7 @@ Parsing runs fully offline on your computer (Traditional Chinese and English); n
 
 - Homepage and privacy policy: see `docs/index.md` and `docs/privacy.md`
 - Setup: `docs/INSTALL.md`, `docs/GOOGLE_SETUP.md`; usage: `docs/USAGE.md`
+- Release both apps together: `docs/RELEASE.md`
 - Build the .exe: `build_exe.ps1`; run the tests: `python -m pytest -q`
 
 ## Code layout

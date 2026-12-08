@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -99,6 +100,12 @@ class CreateEventsTest {
 
     private fun click(text: String) = screen.onNodeWithText(text).performScrollTo().performClick()
 
+    private fun pick(field: String, option: String) {
+        click(field)
+        screen.onNode(hasText(option) and !hasSetTextAction() and hasClickAction()).performScrollTo().performClick()
+        screen.waitForIdle()
+    }
+
     private fun titles() = server.callAttr("titles").asList().map { it.toString() }
 
     @Test
@@ -176,6 +183,71 @@ class CreateEventsTest {
             assertTrue(server["requests"].toString().contains("/calendars/work@group.calendar.google.com/events"))
         }
         capture("2099-11-21 下午三點開會").use { waitFor("行事曆：Work") }
+    }
+
+    private fun created(title: String): String = server["events"]!!.callAttr("values").let { values ->
+        Python.getInstance().builtins.callAttr("list", values).asList().map { it.toString() }.single { "'summary': '$title'" in it }
+    }
+
+    @Test
+    fun removesOneAndCopiesGuestsAndColorToTheOthers() {
+        capture("2099-11-20\n0900 部門會議\n1030 客戶簡報\n1300 專案討論").use {
+            waitFor("行事曆：", substring = true)
+            screen.onAllNodesWithText("編輯")[1].performScrollTo().performClick()
+            click("移除")
+            waitFor("建立 2 個活動")
+            screen.onAllNodesWithText("編輯")[0].performScrollTo().performClick()
+            screen.onNode(hasSetTextAction() and hasText("來賓（電子郵件）")).performScrollTo()
+                .performTextReplacement("amy@example.com")
+            pick("顏色", "番茄紅")
+            pick("提醒", "30 分鐘前")
+            click("來賓與顏色套用到其他活動")
+            waitFor("需要補充或確認")                                   // the copied guests
+            screen.onNodeWithText("建立 2 個活動").assertIsNotEnabled()
+            screen.onAllNodesWithText("編輯")[0].performScrollTo().performClick()
+            click("我已確認標示「請確認」的欄位")
+            screen.waitUntil(5_000) { runCatching { screen.onNodeWithText("建立 2 個活動").assertIsEnabled() }.isSuccess }
+            click("建立 2 個活動")
+            waitFor("已加入 2 個活動")
+            assertEquals(listOf("部門會議", "專案討論"), titles())
+            for (title in titles()) {
+                assertTrue(created(title), "'colorId': '11'" in created(title) && "amy@example.com" in created(title))
+            }
+            assertTrue("'minutes': 30" in created("部門會議") && "'minutes': 10" in created("專案討論"))
+        }
+    }
+
+    @Test
+    fun theLastOneLeftCanStillBeEdited() {
+        capture("2099-11-20\n0900 部門會議\n1030 客戶簡報").use {
+            waitFor("行事曆：", substring = true)
+            screen.onAllNodesWithText("編輯")[0].performScrollTo().performClick()
+            click("移除")
+            screen.onNode(hasSetTextAction() and hasText("客戶簡報")).performTextReplacement("簡報")
+            screen.waitUntil(5_000) { runCatching { screen.onNodeWithText("建立").assertIsEnabled() }.isSuccess }
+            click("建立")
+            waitFor("已加入 1 個活動")
+            assertEquals(listOf("簡報"), titles())
+        }
+    }
+
+    @Test
+    fun settingsAreRememberedAndUsed() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("已登入：me@example.com")
+            click("設定")
+            pick("預設活動長度", "90 分鐘")
+            pick("預設提醒", "1 天前")
+            pick("預設顏色", "羅勒綠")
+            pick("時區", "Asia/Tokyo")
+        }
+        capture("2099-11-20 下午三點開會").use {
+            waitFor("行事曆：", substring = true)
+            click("建立")
+            waitFor("已加入 1 個活動")
+            val event = created("開會")
+            for (part in listOf("T16:30:00", "'minutes': 1440", "'colorId': '10'", "Asia/Tokyo")) assertTrue(event, part in event)
+        }
     }
 
     @Test

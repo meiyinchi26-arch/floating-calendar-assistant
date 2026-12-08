@@ -16,9 +16,6 @@ from ui.styles import color_icon
 from core.storage.settings import MAX_DURATION, MAX_REMINDER, MIN_DURATION
 from desktop.settings import Settings, validate_settings
 
-COMMON_ZONES = ("Asia/Taipei", "Asia/Tokyo", "Asia/Hong_Kong", "Asia/Singapore", "UTC",
-                "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles")
-
 
 @dataclass
 class SettingsResult:
@@ -35,7 +32,7 @@ class SettingsDialog(QDialog):
         self.hotkey.setMaximumSequenceLength(1)
         self.timezone = QComboBox()
         self.timezone.setEditable(True)
-        zones = list(COMMON_ZONES)
+        zones = list(config.COMMON_TIMEZONES)
         if settings.timezone not in zones:
             zones.insert(0, settings.timezone)
         self.timezone.addItems(zones)
@@ -69,7 +66,8 @@ class SettingsDialog(QDialog):
         form.addRow("", self.suggest)
         form.addRow("", self.autostart)
         note = QLabel("The default duration is only used when the text gives no end time; "
-                      "the preview marks it as a default. Hotkey changes apply immediately.")
+                      "the preview marks it as a default. Hotkey changes apply immediately.\n"
+                      f"Version {config.APP_VERSION}")
         note.setObjectName("note")
         note.setWordWrap(True)
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)

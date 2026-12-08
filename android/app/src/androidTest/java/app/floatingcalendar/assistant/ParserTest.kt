@@ -39,6 +39,33 @@ class ParserTest {
         assertTrue("end_time" in core.check(own.withEnd(LocalTime.of(9, 0))).invalidFields)
     }
 
+    @Test
+    fun theSettingsAreUsed() = runBlocking {
+        val prefs = Prefs.DEFAULT.copy(duration = 90, reminder = 30, colorId = "11")
+        val draft = core.parse("2099-11-20 下午三點開會", prefs).single().first
+        assertEquals(LocalTime.of(16, 30), draft.end)
+        assertEquals(LocalTime.of(19, 0), draft.withStart(LocalTime.of(17, 30)).end)
+        assertEquals(30 to "11", draft.reminder to draft.colorId)
+    }
+
+    @Test
+    fun defaultsAndColorsMatchTheSharedCode() = runBlocking {
+        core.parse("")                       // starts Python
+        val config = Python.getInstance().getModule("core.config")
+        fun number(name: String) = config[name]!!.toInt()
+        assertEquals(
+            Prefs.DEFAULT,
+            Prefs(config["DEFAULT_TIMEZONE"].toString(), number("DEFAULT_DURATION_MINUTES"), number("DEFAULT_REMINDER_MINUTES"), ""),
+        )
+        assertEquals(config["APP_VERSION"].toString(), BuildConfig.VERSION_NAME)
+        val colors = Python.getInstance().getModule("core.models.event_colors")["EVENT_COLORS"]!!.asList().map { it.asList() }
+        assertEquals(
+            colors.map { it[0].toString() to it[2].toString() },
+            EVENT_COLORS.mapIndexed { i, c -> if (i == 0) "" to "" else "$i" to "#%06x".format(c) },
+        )
+        assertEquals(colors.size, instrumentation.targetContext.resources.getStringArray(R.array.event_colors).size)
+    }
+
     /** The same file is checked by tests/test_api.py on Windows, so both apps read a text the same way. */
     @Test
     fun matchesTheCasesSharedWithWindows() = runBlocking {

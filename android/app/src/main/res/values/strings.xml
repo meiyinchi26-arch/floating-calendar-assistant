@@ -26,7 +26,8 @@
     <string name="label_location">地點</string>
     <string name="label_guests">來賓（電子郵件）</string>
     <string name="label_description">說明</string>
-    <string name="reminder">提醒：%1$d 分鐘前</string>
+    <string name="label_reminder">提醒</string>
+    <string name="label_color">顏色</string>
     <string name="all_day">整天</string>
     <string name="send_invitations">寄送邀請信給來賓</string>
     <string name="no_title">（沒有標題）</string>
@@ -35,6 +36,8 @@
     <string name="check">請確認</string>
     <string name="is_default">預設值</string>
     <string name="acknowledge">我已確認標示「請確認」的欄位</string>
+    <string name="remove">移除</string>
+    <string name="copy_to_others">來賓與顏色套用到其他活動</string>
     <string name="needs_attention">需要補充或確認</string>
     <string name="not_ready">還有活動需要補充或確認。</string>
 
@@ -43,6 +46,7 @@
     <string name="create_several">建立 %1$d 個活動</string>
     <string name="create_remaining">建立剩下的 %1$d 個</string>
     <string name="creating">建立中…</string>
+    <string name="creating_several">建立中… %1$d / %2$d</string>
     <string name="create_failed">沒有建立，發生錯誤。</string>
     <string name="added">已加入</string>
     <string name="already_there">先前已加入，沒有重複建立</string>
@@ -58,4 +62,32 @@
     <string name="sign_in_not_set_up">Google 不認得這個 App。請依 docs/ANDROID_GOOGLE_SETUP.md 建立 Android 用戶端。</string>
     <string name="sign_in_failed">無法登入 Google。</string>
     <string name="google_says">Google 日曆回應錯誤。</string>
+
+    <string name="settings">設定</string>
+    <string name="hide_settings">收合設定</string>
+    <string name="setting_duration">預設活動長度</string>
+    <string name="setting_reminder">預設提醒</string>
+    <string name="setting_color">預設顏色</string>
+    <string name="setting_timezone">時區</string>
+    <string name="settings_note">文字裡沒有寫結束時間時，才會用預設長度。變更會用在下一次解析。</string>
+    <string name="version">版本 %1$s</string>
+    <string name="minutes">%1$d 分鐘</string>
+    <string name="hours">%1$d 小時</string>
+    <string name="days">%1$d 天</string>
+    <string name="before">%1$s前</string>
+    <string name="at_start">活動開始時</string>
+    <string-array name="event_colors">
+        <item>行事曆預設</item>
+        <item>薰衣草紫</item>
+        <item>鼠尾草綠</item>
+        <item>葡萄紫</item>
+        <item>紅鶴粉</item>
+        <item>香蕉黃</item>
+        <item>橘子橙</item>
+        <item>孔雀藍</item>
+        <item>石墨灰</item>
+        <item>藍莓藍</item>
+        <item>羅勒綠</item>
+        <item>番茄紅</item>
+    </string-array>
 </resources>

@@ -8,7 +8,9 @@ inside the app. It reads the text, lets you edit and confirm the events, and add
 - Sign-in is Google's own (`GoogleAccess.kt`); it needs an Android client in Google Cloud, see `../docs/ANDROID_GOOGLE_SETUP.md`.
 - Events are created by the same `CalendarService` as on Windows, over `core/services/google_rest.py`.
 
-Not there yet: settings (default length, reminder, color, time zone), guest suggestions, a signed release build.
+The version number (`APP_VERSION`) and the settings are those of `../core`. Releases: `../docs/RELEASE.md`.
+
+Not there yet: guest suggestions; warnings from the shared code are in English.
 
 ## Build
 

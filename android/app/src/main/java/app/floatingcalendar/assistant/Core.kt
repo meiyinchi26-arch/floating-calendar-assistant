@@ -16,6 +16,29 @@ import java.time.LocalTime
 /** What the validation says about a draft. Field names are the keys of core/models/calendar_event.py. */
 data class Check(val valid: Boolean, val errors: List<String>, val warnings: List<String>, val invalidFields: Set<String>)
 
+/** The settings in core/storage/settings.py that the phone has. */
+data class Prefs(
+    val timezone: String,
+    val duration: Int,
+    val reminder: Int,
+    val colorId: String,
+    val calendarId: String = "primary",
+    val timezones: List<String> = listOf(timezone),
+) {
+    /** Only what differs from [old], so that two open screens do not undo each other's changes. */
+    fun changesFrom(old: Prefs): JSONObject = JSONObject().apply {
+        if (timezone != old.timezone) put("timezone", timezone)
+        if (duration != old.duration) put("default_duration_minutes", duration)
+        if (reminder != old.reminder) put("reminder_minutes", reminder)
+        if (colorId != old.colorId) put("default_color_id", colorId)
+        if (calendarId != old.calendarId) put("calendar_id", calendarId)
+    }
+
+    companion object {
+        val DEFAULT = Prefs("Asia/Taipei", 60, 10, "") // as in core/config.py
+    }
+}
+
 /** One event while the user is editing it ("draft" in core/api.py). */
 data class Draft(
     val key: Int,
@@ -35,6 +58,7 @@ data class Draft(
     val defaulted: Set<String> = emptySet(),
     val warnings: List<String> = emptyList(),
     val acknowledged: Boolean = false,
+    val defaultDuration: Int = Prefs.DEFAULT.duration,
 ) {
     // Editing a field makes it the user's own value: it is no longer a guess or a default (as in the Windows app).
     fun withDate(value: LocalDate) = copy(date = value, ambiguous = ambiguous - "date")
@@ -50,10 +74,19 @@ data class Draft(
 
     fun withGuests(value: String) = copy(guests = value, ambiguous = ambiguous - "attendees")
 
+    fun withReminder(value: Int) = copy(reminder = value, defaulted = defaulted - "reminder")
+
+    /** Take over the guests and the color of [other]. Guests have to be checked again here (as in the Windows app). */
+    fun withGuestsAndColorOf(other: Draft): Draft {
+        val copied = copy(guests = other.guests, invite = other.invite, colorId = other.colorId)
+        if (other.guests.isBlank()) return copied.copy(ambiguous = ambiguous - "attendees")
+        return copied.copy(ambiguous = ambiguous + "attendees", acknowledged = false)
+    }
+
     /** The end time follows the start as long as it is only a default. */
     private fun followStart(): Draft {
         if (allDay || start == null || (end != null && "end_time" !in defaulted)) return this
-        val next = start.plusMinutes(DEFAULT_DURATION_MINUTES)
+        val next = start.plusMinutes(defaultDuration.toLong())
         return if (next > start) {
             copy(end = next, defaulted = defaulted + "end_time")
         } else {
@@ -77,10 +110,6 @@ data class Draft(
         .put("ambiguous_fields", JSONArray(ambiguous.toList()))
         .put("defaulted_fields", JSONArray(defaulted.toList()))
         .put("acknowledged", acknowledged)
-
-    companion object {
-        const val DEFAULT_DURATION_MINUTES = 60L // as in core/config.py
-    }
 }
 
 data class GoogleCalendar(val id: String, val name: String, val primary: Boolean)
@@ -98,6 +127,11 @@ data class CreateResult(
     val done get() = status == "created" || status == "exists"
 }
 
+/** Called by Python, on a background thread. */
+fun interface OnResult {
+    fun call(json: String)
+}
+
 /** Calls the shared Python code (core/api.py). Text is read on the phone; only confirmed events go to Google. */
 class Core(context: Context) {
     private val app = context.applicationContext
@@ -106,7 +140,7 @@ class Core(context: Context) {
     private suspend fun <T> call(
         on: CoroutineDispatcher,
         name: String,
-        vararg args: Any,
+        vararg args: Any?,
         read: (PyObject?) -> T,
     ): T = withContext(on) {
         synchronized(Core::class.java) {
@@ -115,13 +149,16 @@ class Core(context: Context) {
         read(Python.getInstance().getModule("core.api").callAttr(name, *args))
     }
 
-    suspend fun parse(text: String): List<Pair<Draft, Check>> = call(Dispatchers.Default, "parse", text) { json ->
-        JSONArray(json.toString()).objects()
-            .mapIndexed { i, o -> toDraft(i, o) to toCheck(o.getJSONObject("validation")) }
+    suspend fun parse(text: String, prefs: Prefs = Prefs.DEFAULT): List<Pair<Draft, Check>> = call(
+        Dispatchers.Default, "parse", text, null, prefs.timezone, prefs.duration, prefs.reminder, prefs.colorId,
+    ) { json ->
+        JSONArray(json.toString()).objects().mapIndexed { i, o ->
+            toDraft(i, o).copy(defaultDuration = prefs.duration) to toCheck(o.getJSONObject("validation"))
+        }
     }
 
-    suspend fun check(draft: Draft): Check =
-        call(Dispatchers.Default, "check", draft.toJson().toString()) { toCheck(JSONObject(it.toString())) }
+    suspend fun check(draft: Draft, prefs: Prefs = Prefs.DEFAULT): Check =
+        call(Dispatchers.Default, "check", draft.toJson().toString(), prefs.timezone) { toCheck(JSONObject(it.toString())) }
 
     suspend fun listCalendars(token: String): CalendarList = call(Dispatchers.IO, "list_calendars", token) { json ->
         val o = JSONObject(json.toString())
@@ -130,21 +167,35 @@ class Core(context: Context) {
         CalendarList(calendars, o.getString("error"), o.getBoolean("needs_signin"))
     }
 
-    suspend fun createEvents(token: String, drafts: List<Draft>, calendarId: String, nonce: String): List<CreateResult> {
+    /** [onResult] gets each result as soon as it is known, on a background thread. */
+    suspend fun createEvents(
+        token: String,
+        drafts: List<Draft>,
+        prefs: Prefs,
+        nonce: String,
+        onResult: (CreateResult) -> Unit,
+    ): List<CreateResult> {
         val items = JSONArray(drafts.map { JSONObject().put("key", it.key).put("draft", it.toJson()) })
-        return call(Dispatchers.IO, "create_events", token, items.toString(), calendarId, nonce) { json ->
-            JSONArray(json.toString()).objects().map {
-                CreateResult(
-                    it.getInt("key"), it.getString("status"), it.getString("link"), it.getString("error"),
-                    it.getBoolean("needs_signin"),
-                )
-            }
-        }
+        val report = OnResult { onResult(toResult(JSONObject(it))) }
+        return call(
+            Dispatchers.IO, "create_events", token, items.toString(), prefs.calendarId, nonce, prefs.timezone, prefs.duration,
+            report,
+        ) { json -> JSONArray(json.toString()).objects().map(::toResult) }
     }
 
-    suspend fun chosenCalendar(): String = call(Dispatchers.IO, "get_calendar", settings) { it.toString() }
+    suspend fun loadPrefs(): Prefs = call(Dispatchers.IO, "load_settings", settings) { json ->
+        val o = JSONObject(json.toString())
+        Prefs(
+            o.getString("timezone"), o.getInt("default_duration_minutes"), o.getInt("reminder_minutes"),
+            o.getString("default_color_id"), o.getString("calendar_id"), o.strings("timezones"),
+        )
+    }
 
-    suspend fun chooseCalendar(id: String) = call(Dispatchers.IO, "set_calendar", settings, id) { }
+    suspend fun savePrefs(changes: JSONObject) = call(Dispatchers.IO, "save_settings", settings, changes.toString()) { }
+
+    private fun toResult(o: JSONObject) = CreateResult(
+        o.getInt("key"), o.getString("status"), o.getString("link"), o.getString("error"), o.getBoolean("needs_signin"),
+    )
 
     private fun toDraft(key: Int, o: JSONObject) = Draft(
         key = key,

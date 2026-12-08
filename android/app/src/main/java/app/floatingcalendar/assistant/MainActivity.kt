@@ -83,6 +83,11 @@ private fun PasteScreen(model: EventsViewModel, clipboardText: () -> String) {
         }
         EventEditor(model)
         Account(model)
+        var settings by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { settings = !settings }) {
+            Text(stringResource(if (settings) R.string.hide_settings else R.string.settings))
+        }
+        if (settings) SettingsSection(model)
     }
 }
 
