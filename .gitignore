@@ -14,3 +14,12 @@ token*.json
 *.log
 settings.json
 guest_book.json
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore

@@ -12,5 +12,6 @@ Parsing runs fully offline on your computer (Traditional Chinese and English); n
 - `core/`: shared by every platform (parsing, validation, Google Calendar, settings and guest storage). No Qt, no Windows
   modules; file locations are passed in by the app. Change parsing rules here.
 - `desktop/`, `ui/`, `auth/`, `app_controller.py`, `config.py`, `main.py`: the Windows app.
+- `android/`: the Android app (see `android/README.md`).
 
 You need your own (or a shared) Google OAuth client file, `credentials.json`; it is not part of this repository.

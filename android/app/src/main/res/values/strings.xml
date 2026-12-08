@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">浮動行事曆</string>
+    <string name="add_to_calendar">加入行事曆</string>
+    <string name="intro">在任何 App 選取文字，點選單裡的「加入行事曆」；選單裡沒有時，可以用「分享」，或貼到下面。</string>
+    <string name="input_label">活動文字</string>
+    <string name="input_example">例如：明天下午三點在 302 會議室開會</string>
+    <string name="paste">貼上</string>
+    <string name="read_text">解析</string>
+    <string name="close">關閉</string>
+    <string name="reading">解析中…</string>
+    <string name="nothing_found">沒有文字可以解析。</string>
+    <string name="failed">解析時發生錯誤：%1$s</string>
+    <string name="found_events">找到 %1$d 個活動</string>
+    <string name="no_title">（沒有標題）</string>
+    <string name="label_date">日期</string>
+    <string name="label_time">時間</string>
+    <string name="label_location">地點</string>
+    <string name="label_guests">來賓</string>
+    <string name="all_day">整天</string>
+    <string name="not_found">沒有找到</string>
+    <string name="check">請確認</string>
+    <string name="default_end">結束時間是預設值</string>
+</resources>

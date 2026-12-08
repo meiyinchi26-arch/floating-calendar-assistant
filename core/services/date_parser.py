@@ -105,8 +105,12 @@ def _week_start(day: dt.date) -> dt.date:
 
 
 def _month_day_to_date(month: int, day: int, year: Optional[int], today: dt.date) -> tuple[Optional[dt.date], bool]:
-    """Build a date; without a year use the nearest upcoming occurrence. Returns (date, rolled_to_next_year)."""
+    """Build a date; without a year use the nearest upcoming occurrence. Returns (date, rolled_to_a_later_year)."""
     try:
+        if year is None and (month, day) == (2, 29):      # only exists in leap years: take the next one
+            later = next(y for y in range(today.year, today.year + 9)
+                         if calendar.isleap(y) and dt.date(y, 2, 29) >= today)
+            return dt.date(later, 2, 29), later > today.year
         if year is not None:
             return dt.date(year, month, day), False
         candidate = dt.date(today.year, month, day)
@@ -396,12 +400,8 @@ def _r_en_textual(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
     if mon.lower().startswith("may") and mon[0] != "M":
         return None  # lowercase "may" is almost always the verb
     text = re.sub(r"^(?:on|by)\s+", "", m.group(0), flags=re.I)
-    result = _dp_parse(text, "en", ctx.base)
-    rolled = False
-    if result is None:
-        result, rolled = _month_day_to_date(_MONTH_INDEX[mon.lower()[:3]], dayv, int(year) if year else None, ctx.today)
-    elif not year and result.year > ctx.today.year:
-        rolled = True
+    # Not dateparser: it moves today's own date to next year, and it is not available on Android.
+    result, rolled = _month_day_to_date(_MONTH_INDEX[mon.lower()[:3]], dayv, int(year) if year else None, ctx.today)
     if result is None:
         return _Resolved(None, warning=f"“{text}” is not a valid date.")
     return _Resolved(result, rolled, f"“{text}” has already passed this year; assumed next year ({result})." if rolled else "", rank=0)

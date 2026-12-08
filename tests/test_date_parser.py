@@ -139,3 +139,25 @@ def test_week_only_that_contradicts_the_date_warns(now):
 def test_rank_explicit_date_over_relative_over_weekday(now):
     assert find_date("Friday, 明天, 11/30", now).date == D(2026, 11, 30)
     assert find_date("Friday 明天", now).date == D(2026, 11, 19)
+
+
+@pytest.mark.parametrize("text,today,expected", [
+    ("Dec 31", D(2026, 12, 31), D(2026, 12, 31)),          # today's own date is today, not next year
+    ("Feb 29", D(2026, 11, 18), D(2028, 2, 29)),           # next leap year
+    ("2/29", D(2028, 2, 29), D(2028, 2, 29)),
+    ("2月29日", D(2028, 3, 1), D(2032, 2, 29)),
+])
+def test_month_and_day_without_a_year(text, today, expected):
+    assert find_date(text, dt.datetime.combine(today, dt.time(9, 30))).date == expected
+
+
+def test_dates_are_the_same_without_dateparser(monkeypatch):
+    """Android has no dateparser; both apps must read a text the same way."""
+    from core.services import date_parser
+    texts = ["今天", "明天", "昨天", "today", "tonight", "tomorrow", "yesterday", "day after tomorrow", "next week", "next month",
+             "in 2 days", "in 3 weeks", "in a week", "in two months", "in 1 month", "Dec 5", "5 Dec 2027", "Feb 29", "Jan 31"]
+    days = [dt.datetime(2026, 11, 18, 9, 30), dt.datetime(2026, 12, 31, 23, 50), dt.datetime(2027, 1, 31, 0, 5),
+            dt.datetime(2028, 2, 29, 12, 0)]
+    with_library = [find_date(t, d) for t in texts for d in days]
+    monkeypatch.setattr(date_parser, "_dp_parse", lambda *a, **k: None)
+    assert [find_date(t, d) for t in texts for d in days] == with_library

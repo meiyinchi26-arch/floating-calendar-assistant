@@ -1,0 +1,1452 @@
+[
+ {
+  "now": "2026-11-18T09:30",
+  "text": "明天下午三點在 302 會議室開會",
+  "expected": [
+   {
+    "title": "開會",
+    "date": "2026-11-19",
+    "start_time": "15:00",
+    "end_time": "16:00",
+    "location": "302 會議室",
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.9,
+    "missing_fields": [
+     "end_time"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "12/5 0900 部門會議,在 62500",
+  "expected": [
+   {
+    "title": "部門會議",
+    "date": "2026-12-05",
+    "start_time": "09:00",
+    "end_time": "10:00",
+    "location": "62500",
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "end_time"
+    ],
+    "warnings": [
+     "“12/5” could be month/day or day/month; read as month/day (2026-12-05)."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "12/5\n09:00 會議開始\n10:00 去拿便當\n12:00 會議結束\n\n在 62500",
+  "expected": [
+   {
+    "title": "會議",
+    "date": "2026-12-05",
+    "start_time": "09:00",
+    "end_time": "12:00",
+    "location": "62500",
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [],
+    "warnings": [
+     "The date “12/5” was ambiguous: “12/5” could be month/day or day/month; read as month/day (2026-12-05).",
+     "The location “62500” is on its own line; it was given to “會議” (the event with a start and end). Please check."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "09:00 會議開始\n12:00 會議結束",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date",
+     "location"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   },
+   {
+    "title": "拿便當",
+    "date": "2026-12-05",
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text.",
+     "The date “12/5” was ambiguous: “12/5” could be month/day or day/month; read as month/day (2026-12-05)."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "10:00 去拿便當",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "下週三 9點到10點半 客戶簡報 地點:台北辦公室",
+  "expected": [
+   {
+    "title": "客戶簡報",
+    "date": "2026-11-25",
+    "start_time": "09:00",
+    "end_time": "10:30",
+    "location": "台北辦公室",
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [],
+    "warnings": [
+     "“9點到10點半” has no clear AM/PM; assumed 09:00. Please check."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "start_time"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "Meeting tomorrow at 3pm in Room 302",
+  "expected": [
+   {
+    "title": "Meeting",
+    "date": "2026-11-19",
+    "start_time": "15:00",
+    "end_time": "16:00",
+    "location": "Room 302",
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.9,
+    "missing_fields": [
+     "end_time"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "Lunch with amy@example.com on Dec 5 12:00-13:30",
+  "expected": [
+   {
+    "title": "Lunch",
+    "date": "2026-12-05",
+    "start_time": "12:00",
+    "end_time": "13:30",
+    "location": null,
+    "description": "",
+    "attendees": [
+     "amy@example.com"
+    ],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.9,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [
+     "Found 1 e-mail address(es) in the text and added them as guests. Remove any you do not want to invite."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "attendees"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "今晚八點聚餐",
+  "expected": [
+   {
+    "title": "聚餐",
+    "date": "2026-11-18",
+    "start_time": "20:00",
+    "end_time": "21:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "後天早上十點半看牙醫",
+  "expected": [
+   {
+    "title": "看牙醫",
+    "date": "2026-11-20",
+    "start_time": "10:30",
+    "end_time": "11:30",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "月底前交報告",
+  "expected": [
+   {
+    "title": "交報告",
+    "date": "2026-11-30",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.5,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [
+     "“月底前” is a deadline, not an exact day; used 2026-11-30 as an all-day event. Please confirm."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "下個月初 部門聚餐",
+  "expected": [
+   {
+    "title": "部門聚餐",
+    "date": "2026-12-01",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.5,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [
+     "“下個月初” is a period of the month, not an exact day; used 2026-12-01 as an all-day event. Please confirm."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "2026-11-20\n0900 部門會議 amy@example.com\n1030 客戶簡報\n1300 專案討論",
+  "expected": [
+   {
+    "title": "部門會議",
+    "date": "2026-11-20",
+    "start_time": "09:00",
+    "end_time": "10:00",
+    "location": null,
+    "description": "",
+    "attendees": [
+     "amy@example.com"
+    ],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "Found 1 e-mail address(es) in the text and added them as guests. Remove any you do not want to invite."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "0900 部門會議 amy@example.com",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "attendees"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   },
+   {
+    "title": "客戶簡報",
+    "date": "2026-11-20",
+    "start_time": "10:30",
+    "end_time": "11:30",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "1030 客戶簡報",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   },
+   {
+    "title": "專案討論",
+    "date": "2026-11-20",
+    "start_time": "13:00",
+    "end_time": "14:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "1300 專案討論",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "11月25日 全天 教育訓練",
+  "expected": [
+   {
+    "title": "教育訓練",
+    "date": "2026-11-25",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.85,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "每週三下午兩點例會",
+  "expected": [
+   {
+    "title": "每週三例會",
+    "date": null,
+    "start_time": "14:00",
+    "end_time": "15:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.45,
+    "missing_fields": [
+     "date",
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "“每週” looks recurring; recurring events are not supported, so only a single event will be created."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [
+      "date"
+     ],
+     "invalid_fields": [
+      "date"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "在台北辦公室 12月5日 14:00-16:00 專案檢討",
+  "expected": [
+   {
+    "title": "專案檢討",
+    "date": "2026-12-05",
+    "start_time": "14:00",
+    "end_time": "16:00",
+    "location": "台北辦公室",
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "hello there",
+  "expected": [
+   {
+    "title": "Hello there",
+    "date": null,
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.05,
+    "missing_fields": [
+     "date",
+     "start_time",
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [
+      "date",
+      "start time"
+     ],
+     "invalid_fields": [
+      "date",
+      "start_time"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "next Friday 5pm deadline review",
+  "expected": [
+   {
+    "title": "Deadline review",
+    "date": "2026-11-27",
+    "start_time": "17:00",
+    "end_time": "18:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "“next Friday” can mean this week or next week; used 2026-11-27."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "in 2 weeks 10am planning",
+  "expected": [
+   {
+    "title": "Planning",
+    "date": "2026-12-02",
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.75,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "三天後下午兩點 面試",
+  "expected": [
+   {
+    "title": "面試",
+    "date": "2026-11-21",
+    "start_time": "14:00",
+    "end_time": "15:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "Feb 29 9am leap day party",
+  "expected": [
+   {
+    "title": "Leap day party",
+    "date": "2028-02-29",
+    "start_time": "09:00",
+    "end_time": "10:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "“Feb 29” has already passed this year; assumed next year (2028-02-29)."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "昨天下午三點開會",
+  "expected": [
+   {
+    "title": "開會",
+    "date": "2026-11-17",
+    "start_time": "15:00",
+    "end_time": "16:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [
+      "The date is in the past"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "12/25 1900-2100 聖誕晚會 在 宴會廳",
+  "expected": [
+   {
+    "title": "聖誕晚會",
+    "date": "2026-12-25",
+    "start_time": "19:00",
+    "end_time": "21:00",
+    "location": "宴會廳",
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "2/30 10:00 開會",
+  "expected": [
+   {
+    "title": "開會",
+    "date": null,
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.45,
+    "missing_fields": [
+     "date",
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "“2/30” is not a valid date."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [
+      "date"
+     ],
+     "invalid_fields": [
+      "date"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "週五 15:00 Teams 會議 https://example.com/abc",
+  "expected": [
+   {
+    "title": "Teams 會議",
+    "date": "2026-11-20",
+    "start_time": "15:00",
+    "end_time": "16:00",
+    "location": null,
+    "description": "https://example.com/abc",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "0900-1030 站立會議",
+  "expected": [
+   {
+    "title": "站立會議",
+    "date": null,
+    "start_time": "09:00",
+    "end_time": "10:30",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "date",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [
+      "date"
+     ],
+     "invalid_fields": [
+      "date"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-11-18T09:30",
+  "text": "十二月五號下午四點半 看房子",
+  "expected": [
+   {
+    "title": "看房子",
+    "date": "2026-12-05",
+    "start_time": "16:30",
+    "end_time": "17:30",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.75,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-31T23:50",
+  "text": "Dec 31 11pm countdown",
+  "expected": [
+   {
+    "title": "Countdown",
+    "date": "2026-12-31",
+    "start_time": "23:00",
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.75,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [
+      "No end time set"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-31T23:50",
+  "text": "明天早上九點 升旗",
+  "expected": [
+   {
+    "title": "升旗",
+    "date": "2027-01-01",
+    "start_time": "09:00",
+    "end_time": "10:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.75,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-31T23:50",
+  "text": "1/1 早上六點 看日出",
+  "expected": [
+   {
+    "title": "看日出",
+    "date": "2027-01-01",
+    "start_time": "06:00",
+    "end_time": "07:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "“1/1” has already passed this year; assumed next year (2027-01-01).",
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-31T23:50",
+  "text": "next month 10am review",
+  "expected": [
+   {
+    "title": "Review",
+    "date": "2027-01-31",
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.5,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "“next month” only names a month; used 2027-01-31. Please pick the exact day."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [
+      "Low parsing confidence, please double-check"
+     ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-31T23:50",
+  "text": "下週一 10:00 開工",
+  "expected": [
+   {
+    "title": "開工",
+    "date": "2027-01-04",
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.75,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2028-02-29T12:00",
+  "text": "in 1 month 3pm checkup",
+  "expected": [
+   {
+    "title": "Checkup",
+    "date": "2028-03-29",
+    "start_time": "15:00",
+    "end_time": "16:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2028-02-29T12:00",
+  "text": "2/29 18:00 生日",
+  "expected": [
+   {
+    "title": "生日",
+    "date": "2028-02-29",
+    "start_time": "18:00",
+    "end_time": "19:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2028-02-29T12:00",
+  "text": "明天 10:00 回診",
+  "expected": [
+   {
+    "title": "回診",
+    "date": "2028-03-01",
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ }
+]
