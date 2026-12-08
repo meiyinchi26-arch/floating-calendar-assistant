@@ -11,9 +11,9 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from models.calendar_event import CalendarEvent  # noqa: E402
-from services.event_validator import apply_defaults, validate  # noqa: E402
-from services.timeline_parser import parse_events  # noqa: E402
+from core.models.calendar_event import CalendarEvent  # noqa: E402
+from core.services.event_validator import apply_defaults, validate  # noqa: E402
+from core.services.timeline_parser import parse_events  # noqa: E402
 from ui.floating_widget import FloatingWidget  # noqa: E402
 from ui.styles import make_app_icon  # noqa: E402
 
@@ -204,8 +204,8 @@ def controller(app, tmp_path, monkeypatch):
     monkeypatch.setattr(clip, "Win32KeySender", Dummy)
     monkeypatch.setattr(wm, "WindowManager", FakeWindows)
     from app_controller import build_controller_class
-    from services.calendar_service import CalendarService
-    from storage.settings import Settings
+    from core.services.calendar_service import CalendarService
+    from desktop.settings import Settings
 
     Controller = build_controller_class()
     c = Controller(app, Settings())

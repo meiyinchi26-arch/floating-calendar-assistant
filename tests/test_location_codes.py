@@ -3,7 +3,7 @@ import datetime as dt
 
 import pytest
 
-from services.event_parser import parse_event
+from core.services.event_parser import parse_event
 
 T = dt.time
 

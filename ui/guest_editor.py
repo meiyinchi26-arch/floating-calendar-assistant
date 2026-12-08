@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QToolButton, QVBoxLayout, QWidget,
 )
 
-from services.contact_parser import parse_guest_list
+from core.services.contact_parser import parse_guest_list
 
 MAX_VISIBLE_ROWS = 4
 ROW_HEIGHT = 34

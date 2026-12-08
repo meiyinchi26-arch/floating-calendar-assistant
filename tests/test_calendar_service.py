@@ -5,8 +5,8 @@ import httplib2
 import pytest
 from googleapiclient.errors import HttpError
 
-from models.calendar_event import CalendarEvent
-from services.calendar_service import (
+from core.models.calendar_event import CalendarEvent
+from core.services.calendar_service import (
     CalendarAuthError, CalendarError, CalendarService, build_event_body, make_event_id,
 )
 
@@ -253,9 +253,9 @@ def test_recent_attendees_errors_are_translated():
 
 
 def test_color_id_in_body_only_when_set():
-    from services.calendar_service import build_event_body
+    from core.services.calendar_service import build_event_body
     import datetime as dt
-    from models.calendar_event import CalendarEvent
+    from core.models.calendar_event import CalendarEvent
     ev = CalendarEvent(title="x", date=dt.date(2026, 11, 26), start_time=dt.time(15, 0))
     assert "colorId" not in build_event_body(ev)
     ev.color_id = "11"
@@ -264,7 +264,7 @@ def test_color_id_in_body_only_when_set():
 
 def test_bundled_discovery_document_builds_a_working_client_offline():
     from google.oauth2.credentials import Credentials
-    from services.calendar_service import _bundled_discovery_document, build_google_service
+    from core.services.calendar_service import _bundled_discovery_document, build_google_service
     import json
     doc = json.loads(_bundled_discovery_document())
     assert doc["name"] == "calendar" and doc["version"] == "v3"

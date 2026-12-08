@@ -1,0 +1,107 @@
+package app.floatingcalendar.assistant
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+
+private val DURATIONS = listOf(15, 30, 45, 60, 90, 120, 180)
+private val REMINDERS = listOf(0, 5, 10, 15, 30, 60, 120, 1440)
+
+/** Google's event colors; the position is the colorId (as in core/models/event_colors.py), 0 is the calendar's own. */
+val EVENT_COLORS = listOf(
+    0, 0xa4bdfc, 0x7ae7bf, 0xdbadff, 0xff887c, 0xfbd75b, 0xffb878, 0x46d6db, 0xe1e1e1, 0x5484ed, 0x51b749, 0xdc2127,
+)
+
+/** The defaults for events whose text does not say otherwise. Saved as soon as something is chosen. */
+@Composable
+fun SettingsSection(model: EventsViewModel) {
+    val prefs = model.prefs
+    val enabled = !model.creating
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Choice(R.string.setting_duration, prefs.duration, (DURATIONS + prefs.duration).distinct().sorted(), enabled,
+            text = { lengthText(it) }) { model.change(prefs.copy(duration = it)) }
+        ReminderField(R.string.setting_reminder, prefs.reminder, enabled) { model.change(prefs.copy(reminder = it)) }
+        ColorField(R.string.setting_color, prefs.colorId, enabled) { model.change(prefs.copy(colorId = it)) }
+        Choice(R.string.setting_timezone, prefs.timezone, prefs.timezones, enabled, text = { it }) {
+            model.change(prefs.copy(timezone = it))
+        }
+        Note(stringResource(R.string.settings_note))
+        Note(stringResource(R.string.version, BuildConfig.VERSION_NAME))
+    }
+}
+
+@Composable
+fun ReminderField(label: Int, minutes: Int, enabled: Boolean, remark: String? = null, onPick: (Int) -> Unit) =
+    Choice(label, minutes, (REMINDERS + minutes).distinct().sorted(), enabled, remark, text = {
+        if (it == 0) stringResource(R.string.at_start) else stringResource(R.string.before, lengthText(it))
+    }, onPick = onPick)
+
+@Composable
+fun ColorField(label: Int, colorId: String, enabled: Boolean, onPick: (String) -> Unit) {
+    val names = stringArrayResource(R.array.event_colors)
+    Choice(label, colorId.toIntOrNull() ?: 0, EVENT_COLORS.indices.toList(), enabled, text = { names[it] }, leading = {
+        val dot = Modifier.size(20.dp)
+        Box(
+            if (it == 0) dot.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            else dot.background(Color(0xff000000L or EVENT_COLORS[it].toLong()), CircleShape)
+        )
+    }) { onPick(if (it == 0) "" else it.toString()) }
+}
+
+@Composable
+private fun lengthText(minutes: Int): String = when {
+    minutes > 0 && minutes % 1440 == 0 -> stringResource(R.string.days, minutes / 1440)
+    minutes > 0 && minutes % 60 == 0 -> stringResource(R.string.hours, minutes / 60)
+    else -> stringResource(R.string.minutes, minutes)
+}
+
+/** A field that opens a list. */
+@Composable
+private fun <T> Choice(
+    label: Int,
+    value: T,
+    options: List<T>,
+    enabled: Boolean,
+    remark: String? = null,
+    text: @Composable (T) -> String,
+    leading: (@Composable (T) -> Unit)? = null,
+    onPick: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        PickerField(label, text(value), enabled, false, remark, Modifier.fillMaxWidth(), leading?.let { { it(value) } }) {
+            open = true
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(text(option)) },
+                    leadingIcon = leading?.let { { it(option) } },
+                    onClick = {
+                        open = false
+                        if (option != value) onPick(option)
+                    },
+                )
+            }
+        }
+    }
+}

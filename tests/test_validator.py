@@ -1,7 +1,7 @@
 import datetime as dt
 
-from models.calendar_event import CalendarEvent
-from services.event_validator import apply_defaults, validate
+from core.models.calendar_event import CalendarEvent
+from core.services.event_validator import apply_defaults, validate
 
 TODAY = dt.date(2026, 11, 18)
 

@@ -1,4 +1,4 @@
-from services.contact_parser import find_emails, find_urls, is_valid_email, parse_guest_list
+from core.services.contact_parser import find_emails, find_urls, is_valid_email, parse_guest_list
 
 
 def test_find_urls_strips_trailing_punctuation_and_cjk():

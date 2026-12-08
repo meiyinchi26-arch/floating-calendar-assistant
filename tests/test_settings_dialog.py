@@ -6,7 +6,7 @@ import pytest
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QApplication
 
-from storage.settings import Settings, validate_settings
+from desktop.settings import Settings, validate_settings
 from ui.settings_dialog import SettingsDialog
 
 
@@ -60,8 +60,8 @@ def test_dialog_default_roundtrip_is_hotkey_stable(app):
 
 
 def test_color_flows_from_dialog_and_preview(app):
-    from models.calendar_event import CalendarEvent
-    from models.event_colors import normalize
+    from core.models.calendar_event import CalendarEvent
+    from core.models.event_colors import normalize
     from ui.event_preview import EventPreview
     d = SettingsDialog(Settings(default_color_id="9"), False)
     assert d.color.currentData() == "9"

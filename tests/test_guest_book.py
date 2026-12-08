@@ -1,8 +1,8 @@
 import datetime as dt
 import json
 
-from services.contact_parser import insert_guest, token_at
-from storage.guest_book import MAX_ENTRIES, GuestBook
+from core.services.contact_parser import insert_guest, token_at
+from core.storage.guest_book import MAX_ENTRIES, GuestBook
 
 D = dt.date
 

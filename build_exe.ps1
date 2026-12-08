@@ -10,7 +10,7 @@ if ((Get-Location).Path -like "*\dist\*") { throw "Run this from the project fol
 if ((Get-Location).Path -match "OneDrive") {
     Write-Warning "The project is inside OneDrive. OneDrive can lock files while syncing; if the build fails, move the project to e.g. C:\dev\floating_calendar."
 }
-foreach ($dir in "dist", "build") {
+function Remove-Folder($dir) {
     for ($i = 1; $i -le 5 -and (Test-Path $dir); $i++) {
         try { Remove-Item -Recurse -Force $dir -ErrorAction Stop }
         catch { Write-Host "Waiting for '$dir' to be released ($i/5)..."; Start-Sleep -Seconds 3 }
@@ -19,12 +19,22 @@ foreach ($dir in "dist", "build") {
 }
 
 & $py -m pip install --quiet -r requirements-dev.txt
+if ($LASTEXITCODE -ne 0) { throw "Could not install the packages." }
 & $py -m pytest -q
 if ($LASTEXITCODE -ne 0) { throw "Tests failed - not building." }
-& $py -m PyInstaller packaging\FloatingCalendarAssistant.spec --noconfirm --distpath dist --workpath build
+
+# Built aside first: the program in dist is replaced only when the new one is complete, and keeps its credentials.json.
+$new = "build\dist\FloatingCalendarAssistant"
+$old = "dist\FloatingCalendarAssistant"
+Remove-Folder build
+& $py -m PyInstaller packaging\FloatingCalendarAssistant.spec --noconfirm --distpath build\dist --workpath build\work
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed." }
-Copy-Item README.TXT dist\FloatingCalendarAssistant\README.TXT -Force   # user guide travels with the program
-if (Test-Path credentials.json) { Copy-Item credentials.json dist\FloatingCalendarAssistant\credentials.json -Force; Write-Host "credentials.json copied next to the .exe." }
+Copy-Item README.txt $new
+$credentials = "credentials.json", "$old\credentials.json" | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($credentials) { Copy-Item $credentials $new; Write-Host "$credentials copied next to the .exe." }
+Remove-Folder $old
+New-Item -ItemType Directory -Force dist | Out-Null
+Move-Item $new $old
 Write-Host ""
 Write-Host "Done: dist\FloatingCalendarAssistant\FloatingCalendarAssistant.exe"
 Write-Host "Copy the whole dist\FloatingCalendarAssistant folder wherever you like (e.g. C:\Apps)."

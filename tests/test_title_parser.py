@@ -1,6 +1,6 @@
 import pytest
 
-from services.event_title_parser import extract_title
+from core.services.event_title_parser import extract_title
 
 
 @pytest.mark.parametrize("remaining,title", [

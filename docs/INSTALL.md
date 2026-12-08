@@ -22,7 +22,7 @@ The app lives in the system tray (the calendar icon, maybe under the ^ arrow).
 .\build_exe.ps1
 ```
 The script installs PyInstaller, runs the tests, then builds into
-`dist\FloatingCalendarAssistant\`. Copy that **whole folder** anywhere (for example `C:\Apps`) and run
+`dist\FloatingCalendarAssistant\` (a `credentials.json` already there is kept). Copy that **whole folder** anywhere (for example `C:\Apps`) and run
 `FloatingCalendarAssistant.exe`. Do not copy only the .exe; it needs the files beside it.
 
 Manual equivalent:

@@ -5,10 +5,10 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_sub
 datas, binaries, hiddenimports = [], [], []
 
 # googleapiclient normally ships description files for ~600 Google APIs (114 MB). The app only needs Calendar v3,
-# which it loads from services/data/calendar.v3.json, so everything under discovery_cache/documents is left out.
+# which it loads from core/services/data/calendar.v3.json, so everything under discovery_cache/documents is left out.
 hiddenimports += collect_submodules("googleapiclient")
 datas += collect_data_files("googleapiclient", excludes=["**/discovery_cache/documents/**"])
-datas += [("../services/data/calendar.v3.json", "services/data")]
+datas += [("../core/services/data/calendar.v3.json", "core/services/data")]
 
 # Packages that load data files / plugins dynamically and are therefore missed by static analysis.
 for pkg in ("dateparser", "dateparser_data", "tzdata", "google_auth_oauthlib", "certifi"):
@@ -37,7 +37,7 @@ a = Analysis(
 )
 
 # PyInstaller's own hook for googleapiclient adds every discovery document back (114 MB), so remove them
-# here, after the analysis. Only Calendar v3 is needed and it is loaded from services/data/calendar.v3.json.
+# here, after the analysis. Only Calendar v3 is needed and it is loaded from core/services/data/calendar.v3.json.
 def _is_discovery_doc(item):
     path = str(item[0]).replace("\\", "/").lower()
     return "discovery_cache/documents/" in path

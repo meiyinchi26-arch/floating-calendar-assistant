@@ -1,4 +1,4 @@
-from services.text_preprocessor import mask_spans, normalize, tidy, zh_to_int
+from core.services.text_preprocessor import mask_spans, normalize, tidy, zh_to_int
 
 
 def test_normalize_fullwidth_and_variants():

@@ -40,7 +40,7 @@ def run() -> int:
     from PySide6.QtWidgets import QApplication
 
     from app_controller import build_controller_class
-    from storage.settings import Settings
+    from desktop.settings import Settings
 
     Controller = build_controller_class()
 

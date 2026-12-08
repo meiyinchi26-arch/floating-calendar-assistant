@@ -7,13 +7,13 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QCompleter, QFormLayout, QLabel, QLineEdit, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget,
 )
 
-from models.calendar_event import CalendarEvent
-from models.event_colors import EVENT_COLORS
+from core.models.calendar_event import CalendarEvent
+from core.models.event_colors import EVENT_COLORS
 from ui.guest_editor import GuestEditor
 from ui.styles import color_icon
-from services.contact_parser import insert_guest, parse_guest_list, token_at
-from services.date_parser import format_date, parse_iso_date
-from services.time_parser import default_end_time, format_time, parse_time
+from core.services.contact_parser import insert_guest, parse_guest_list, token_at
+from core.services.date_parser import format_date, parse_iso_date
+from core.services.time_parser import default_end_time, format_time, parse_time
 
 
 class EventPreview(QWidget):

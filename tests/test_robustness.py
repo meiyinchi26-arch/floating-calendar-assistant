@@ -1,7 +1,7 @@
 import random
 import string
 
-from services.event_parser import parse_event
+from core.services.event_parser import parse_event
 
 PIECES = ["11/25", "12/3", "下午", "三點", "半", "到", "~", "-", "at", "PM", "next", "Friday", "週", "下", "在", "於",
           "地點:", "location:", "開會", "meeting", "3", "15:30", "0", "99", "2026年", "月", "日", "、", ",", "。", "\n",

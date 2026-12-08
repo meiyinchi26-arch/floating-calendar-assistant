@@ -1,0 +1,107 @@
+"""Rule-based event title (and description) extraction from the text left after date/time/location."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from core.services import lexicon
+from core.services.text_preprocessor import tidy
+
+TITLE_MAX = 50
+_CLAUSE_SPLIT = re.compile(r"[,，。;；!！?？\n]+")
+_EDGE_PUNCT = " \t-–—:：、·•*[]{}「」『』\"'“”‘’()"
+_HAS_CJK = re.compile(r"[\u3400-\u9fff]")
+
+
+@dataclass
+class TitleResult:
+    title: str = ""
+    description: str = ""
+    reliable: bool = False  # True when an event keyword was found
+
+
+def _strip_zh_edges(s: str) -> str:
+    changed = True
+    while changed and s:
+        changed = False
+        for word in lexicon.FILLER_LEADING_ZH:
+            if s.startswith(word) and len(s) > len(word):
+                s, changed = s[len(word):], True
+        for word in lexicon.FILLER_TRAILING_ZH:
+            if s.endswith(word) and len(s) > len(word):
+                s, changed = s[:-len(word)], True
+    return s
+
+
+def clean_clause(clause: str) -> str:
+    """Remove labels, fillers, connectors and edge punctuation from one clause."""
+    s = tidy(lexicon.LABEL_RE.sub(" ", clause))
+    s = re.sub(r"\(\s*\)|\[\s*\]", "", s)
+    previous = None
+    while s and s != previous:
+        previous = s
+        s = s.strip(_EDGE_PUNCT)
+        s = lexicon.FILLER_LEADING_EN_RE.sub("", s)
+        s = lexicon.CONNECTOR_LEADING_EN_RE.sub("", s)
+        s = lexicon.TRAILING_PHRASE_RE.sub("", s)
+        s = lexicon.CONNECTOR_TRAILING_EN_RE.sub("", s)
+        s = _strip_zh_edges(s)
+    return tidy(s).rstrip(".")
+
+
+def _capitalize(s: str) -> str:
+    return s[:1].upper() + s[1:] if s[:1].isalpha() and s[:1].islower() else s
+
+
+def _truncate(s: str) -> str:
+    if len(s) <= TITLE_MAX:
+        return s
+    cut = s[:TITLE_MAX - 1]
+    if not _HAS_CJK.search(cut) and " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip() + "…"
+
+
+def _reliable_guess(s: str) -> bool:
+    """A keyword-less title is accepted only if it is short and not just filler."""
+    if not 2 <= len(s) <= 40 or not re.search(r"\w", s):
+        return False
+    if s in lexicon.STOPWORDS_ZH:
+        return False
+    words = re.findall(r"[A-Za-z']+", s)
+    if words and not _HAS_CJK.search(s) and all(w.lower() in lexicon.STOPWORDS_EN for w in words):
+        return False
+    return True
+
+
+def _meaningful(s: str) -> bool:
+    """False for leftovers such as a lone connector (跟) or filler words."""
+    if len(s) < 2 or not re.search(r"\w", s) or s in lexicon.STOPWORDS_ZH:
+        return False
+    words = re.findall(r"[A-Za-z']+", s)
+    return not (words and not _HAS_CJK.search(s) and all(w.lower() in lexicon.STOPWORDS_EN for w in words))
+
+
+def extract_title(remaining: str) -> TitleResult:
+    """Choose a title (and description) from the text left after removing dates/times/locations."""
+    clauses = [c for c in (clean_clause(c) for c in _CLAUSE_SPLIT.split(remaining)) if c]
+    if not clauses:
+        return TitleResult()
+    index = next((i for i, c in enumerate(clauses) if lexicon.has_event_keyword(c)), 0)
+    title_clause = clauses[index]
+    extras = [c for i, c in enumerate(clauses) if i != index and _meaningful(c)]
+
+    split = lexicon.PURPOSE_SPLIT_EN_RE.search(title_clause)
+    if split and split.start() > 0:  # "meet with WSP to discuss X" -> title / description
+        extras.insert(0, title_clause[split.end():])
+        title_clause = title_clause[:split.start()]
+    title_clause = clean_clause(title_clause)
+
+    reliable = lexicon.has_event_keyword(title_clause)
+    if not reliable and not _reliable_guess(title_clause):
+        return TitleResult("", "; ".join(_capitalize(e) for e in extras if e) or _capitalize(title_clause))
+    title = _truncate(_capitalize(title_clause))
+    if title.endswith("…"):
+        extras.insert(0, title_clause)
+    description = "; ".join(_capitalize(clean_clause(e)) for e in extras if clean_clause(e))[:500]
+    return TitleResult(title, description, reliable)

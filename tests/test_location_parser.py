@@ -1,6 +1,6 @@
 import pytest
 
-from services.location_parser import find_location
+from core.services.location_parser import find_location
 
 
 @pytest.mark.parametrize("text,expected", [
