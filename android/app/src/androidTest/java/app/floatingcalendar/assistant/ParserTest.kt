@@ -18,6 +18,16 @@ class ParserTest {
     private val core = Core(instrumentation.targetContext)
 
     @Test
+    fun theMapLinkIsTheOneOfTheSharedCode() = runBlocking {
+        core.parse("明天開會") // starts Python
+        val maps = Python.getInstance().getModule("core.services.maps")
+        for (place in listOf("台北 101", "  Room 302,   Taipei & Co ", "62500")) {
+            assertEquals(maps.callAttr("maps_url", place).toString(), mapsUrl(place))
+        }
+        assertEquals(null, mapsUrl("   "))
+    }
+
+    @Test
     fun readsOneEvent() = runBlocking {
         val (event, check) = core.parse("明天下午三點在 302 會議室開會").single()
         assertEquals("開會", event.title)

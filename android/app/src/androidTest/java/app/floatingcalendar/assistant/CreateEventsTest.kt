@@ -278,6 +278,17 @@ class CreateEventsTest {
     }
 
     @Test
+    fun offersTheMapOnlyWhenThereIsAPlace() {
+        capture("2099-11-20 下午三點在台北101開會").use {
+            waitFor("台北101")
+            assertEquals(1, screen.onAllNodesWithText("地圖").fetchSemanticsNodes().size)
+            screen.onNodeWithText("台北101").performTextReplacement("")
+            screen.waitForIdle()
+            assertEquals(0, screen.onAllNodesWithText("地圖").fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test
     fun signsOut() {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("已登入：me@example.com")

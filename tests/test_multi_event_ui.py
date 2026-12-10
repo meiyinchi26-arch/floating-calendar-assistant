@@ -362,3 +362,15 @@ def test_flow_conflicts_are_not_checked_when_switched_off(controller, app):
     capture(controller, app, "2026-11-20\n0900 部門會議\n1300 專案討論")
     pump(app, lambda: False, timeout=1.2)
     assert api.listed == [] and controller.widget.conflicts_of(0) == []
+
+
+def test_map_button_opens_the_place_in_google_maps(widget):
+    opened = []
+    widget.open_link_requested.connect(opened.append)
+    assert widget.preview.location.text() == "62500" and widget.preview.map_button.isEnabled()
+    widget.preview.map_button.click()
+    assert opened == ["https://www.google.com/maps/search/?api=1&query=62500"]
+    widget._list.setCurrentRow(1)                     # no location
+    assert not widget.preview.map_button.isEnabled()
+    widget.preview.location.setText("台北 101")
+    assert widget.preview.map_button.isEnabled()

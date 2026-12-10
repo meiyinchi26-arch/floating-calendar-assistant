@@ -71,6 +71,7 @@
     <string name="setting_reminder">預設提醒</string>
     <string name="setting_color">預設顏色</string>
     <string name="setting_timezone">時區</string>
+    <string name="open_map">地圖</string>
     <string name="setting_conflicts">提醒行事曆中同一時段的活動</string>
     <string name="same_time_title">⚠ 同一時段已有活動</string>
     <string name="clash">「%1$s」（%2$s，%3$s）</string>

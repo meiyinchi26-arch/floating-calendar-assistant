@@ -1,5 +1,6 @@
 package app.floatingcalendar.assistant
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
@@ -247,7 +248,10 @@ private fun Fields(item: Item, enabled: Boolean, edit: ((Draft) -> Draft) -> Uni
             }
         }
     }
-    InputField(R.string.label_location, draft.location, enabled, false, remark("location")) { v ->
+    val browser = LocalUriHandler.current
+    InputField(R.string.label_location, draft.location, enabled, false, remark("location"), trailing = mapsUrl(draft.location)?.let { url ->
+        { TextButton(onClick = { browser.openUri(url) }) { Text(stringResource(R.string.open_map)) } }
+    }) { v ->
         edit { it.withLocation(v) }
     }
     InputField(
@@ -277,6 +281,7 @@ private fun InputField(
     remark: String? = null,
     keyboard: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -285,10 +290,19 @@ private fun InputField(
         isError = error,
         singleLine = singleLine,
         label = { Text(stringResource(label)) },
+        trailingIcon = trailing,
         supportingText = remark?.let { { Remark(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
 }
+
+/**
+ * A Google Maps search for the place, as core/services/maps.py makes it: no API key, and the Maps app opens it if it is
+ * installed. Null when there is no place.
+ */
+fun mapsUrl(place: String): String? = place.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    .takeIf { it.isNotEmpty() }
+    ?.let { "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(it) }
 
 /** Looks like a text field, but opens a picker. */
 @Composable

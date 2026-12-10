@@ -4,7 +4,8 @@ from __future__ import annotations
 from PySide6.QtCore import QModelIndex, Qt, Signal
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QCompleter, QFormLayout, QLabel, QLineEdit, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QSpinBox, QVBoxLayout, QWidget,
 )
 
 from core.models.calendar_event import CalendarEvent
@@ -13,6 +14,7 @@ from ui.guest_editor import GuestEditor
 from ui.styles import DropDown, color_icon
 from core.services.contact_parser import insert_guest, parse_guest_list, token_at
 from core.services.date_parser import format_date, parse_iso_date
+from core.services.maps import maps_url
 from core.services.time_parser import default_end_time, format_time, parse_time
 
 
@@ -20,6 +22,7 @@ class EventPreview(QWidget):
     """Form showing the extracted event; every field is editable."""
 
     changed = Signal()
+    open_map_requested = Signal(str)    # a Google Maps link for the place in the Location field
 
     def __init__(self) -> None:
         super().__init__()
@@ -36,6 +39,19 @@ class EventPreview(QWidget):
         self.end = QLineEdit(placeholderText="HH:MM (24h)")
         self.all_day = QCheckBox("All-day event")
         self.location = QLineEdit()
+        self.map_button = QPushButton("Map")
+        self.map_button.setToolTip("Find this place in Google Maps (opens your browser)")
+        self.map_button.setCursor(Qt.PointingHandCursor)
+        self.map_button.setStyleSheet("padding: 4px 10px;")
+        self.map_button.setEnabled(False)
+        self.map_button.clicked.connect(lambda: self.open_map_requested.emit(maps_url(self.location.text())))
+        self.location.textChanged.connect(self._update_map_button)
+        location_row = QWidget()
+        location_layout = QHBoxLayout(location_row)
+        location_layout.setContentsMargins(0, 0, 0, 0)
+        location_layout.setSpacing(6)
+        location_layout.addWidget(self.location, 1)
+        location_layout.addWidget(self.map_button)
         self.guests = GuestEditor()
         self.invite = QCheckBox("Email invitations to guests")
         self.invite.setChecked(True)
@@ -57,7 +73,7 @@ class EventPreview(QWidget):
         form.addRow("Start", self.start)
         form.addRow("End", self.end)
         form.addRow("", self.all_day)
-        form.addRow("Location", self.location)
+        form.addRow("Location", location_row)
         form.addRow("Guests", self.guests)
         form.addRow("", self.invite)
         form.addRow("Details", self.description)
@@ -164,11 +180,15 @@ class EventPreview(QWidget):
         self.ack.setChecked(False)
         for w in widgets:
             w.blockSignals(False)
+        self._update_map_button()
         self.note.setText("\n".join(f"• {w}" for w in self._warnings))
         self.note.setVisible(bool(self._warnings))
         self._sync_all_day()
         self._sync_guests()
         self._refresh_hint()
+
+    def _update_map_button(self) -> None:
+        self.map_button.setEnabled(bool(self.location.text().strip()))
 
     def read_event(self) -> tuple[CalendarEvent, list[str]]:
         """Return the edited event plus the keys of fields whose text could not be parsed."""

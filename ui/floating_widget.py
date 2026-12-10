@@ -163,6 +163,7 @@ class FloatingWidget(QWidget):
 
         self.preview = EventPreview()
         self.preview.changed.connect(self._on_preview_changed)
+        self.preview.open_map_requested.connect(self.open_link_requested)
         self.preview.hide()
         self.preview.details.hide()
         self._source_label = QLabel(objectName="note")
