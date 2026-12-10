@@ -16,7 +16,7 @@ import config
 from core.models.calendar_event import CalendarEvent
 from core.services.event_validator import ValidationResult
 from ui.event_preview import EventPreview
-from ui.styles import STYLESHEET
+from ui.styles import STYLESHEET, DropDown
 
 
 class AppState(Enum):
@@ -188,8 +188,12 @@ class FloatingWidget(QWidget):
         google_row = QHBoxLayout()
         self._google_dot = QLabel("●")
         self._google_status = QLabel("Google Calendar: checking…", objectName="sectionLabel")
-        self._calendar_box = QComboBox()
-        self._calendar_box.setMinimumWidth(150)
+        self._calendar_label = QLabel("Add to calendar", objectName="sectionLabel")
+        self._calendar_label.setVisible(False)
+        self._calendar_box = DropDown()
+        self._calendar_box.setMinimumWidth(180)
+        self._calendar_box.setCursor(Qt.PointingHandCursor)
+        self._calendar_box.setToolTip("The Google calendar the events are added to")
         self._calendar_box.setVisible(False)
         self._calendar_box.activated.connect(self._on_calendar_activated)
         self._connect_btn = QPushButton("Connect")
@@ -197,6 +201,7 @@ class FloatingWidget(QWidget):
         self._connect_btn.clicked.connect(self.connect_requested)
         google_row.addWidget(self._google_dot)
         google_row.addWidget(self._google_status, 1)
+        google_row.addWidget(self._calendar_label)
         google_row.addWidget(self._calendar_box)
         google_row.addWidget(self._connect_btn)
         layout.addLayout(google_row)
@@ -389,6 +394,8 @@ class FloatingWidget(QWidget):
     def _label(slot: _Slot) -> str:
         e = slot.event
         date = e.date.strftime("%m/%d") if e.date else "--/--"
+        if e.several_days:
+            date += "–" + e.end_date.strftime("%m/%d")
         if e.is_all_day:
             when = "all day"
         else:
@@ -569,7 +576,7 @@ class FloatingWidget(QWidget):
         self._google_dot.setStyleSheet(f"color: {color};")
         self._google_status.setText(text)
         self._connect_btn.setVisible(state in ("off", "error"))
-        self._calendar_box.setVisible(state == "ok" and self._calendar_box.count() > 0)
+        self._show_calendar(state == "ok" and self._calendar_box.count() > 0)
 
     def set_calendars(self, calendars, selected_id: str) -> None:
         """calendars: iterable of objects with .id, .name and .primary."""
@@ -582,7 +589,11 @@ class FloatingWidget(QWidget):
             index = next((i for i, c in enumerate(calendars) if c.primary), 0)
         self._calendar_box.setCurrentIndex(max(index, 0))
         self._calendar_box.blockSignals(False)
-        self._calendar_box.setVisible(self._calendar_box.count() > 0)
+        self._show_calendar(self._calendar_box.count() > 0)
+
+    def _show_calendar(self, visible: bool) -> None:
+        self._calendar_label.setVisible(visible)
+        self._calendar_box.setVisible(visible)
 
     def show_creating(self) -> None:
         self._locked = True

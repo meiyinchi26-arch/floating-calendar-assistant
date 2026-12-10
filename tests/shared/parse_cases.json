@@ -6,6 +6,7 @@
    {
     "title": "開會",
     "date": "2026-11-19",
+    "end_date": null,
     "start_time": "15:00",
     "end_time": "16:00",
     "location": "302 會議室",
@@ -43,6 +44,7 @@
    {
     "title": "部門會議",
     "date": "2026-12-05",
+    "end_date": null,
     "start_time": "09:00",
     "end_time": "10:00",
     "location": "62500",
@@ -86,6 +88,7 @@
    {
     "title": "會議",
     "date": "2026-12-05",
+    "end_date": null,
     "start_time": "09:00",
     "end_time": "12:00",
     "location": "62500",
@@ -122,6 +125,7 @@
    {
     "title": "拿便當",
     "date": "2026-12-05",
+    "end_date": null,
     "start_time": "10:00",
     "end_time": "11:00",
     "location": null,
@@ -167,6 +171,7 @@
    {
     "title": "客戶簡報",
     "date": "2026-11-25",
+    "end_date": null,
     "start_time": "09:00",
     "end_time": "10:30",
     "location": "台北辦公室",
@@ -207,6 +212,7 @@
    {
     "title": "Meeting",
     "date": "2026-11-19",
+    "end_date": null,
     "start_time": "15:00",
     "end_time": "16:00",
     "location": "Room 302",
@@ -244,6 +250,7 @@
    {
     "title": "Lunch",
     "date": "2026-12-05",
+    "end_date": null,
     "start_time": "12:00",
     "end_time": "13:30",
     "location": null,
@@ -286,6 +293,7 @@
    {
     "title": "聚餐",
     "date": "2026-11-18",
+    "end_date": null,
     "start_time": "20:00",
     "end_time": "21:00",
     "location": null,
@@ -324,6 +332,7 @@
    {
     "title": "看牙醫",
     "date": "2026-11-20",
+    "end_date": null,
     "start_time": "10:30",
     "end_time": "11:30",
     "location": null,
@@ -362,6 +371,7 @@
    {
     "title": "交報告",
     "date": "2026-11-30",
+    "end_date": null,
     "start_time": null,
     "end_time": null,
     "location": null,
@@ -404,6 +414,7 @@
    {
     "title": "部門聚餐",
     "date": "2026-12-01",
+    "end_date": null,
     "start_time": null,
     "end_time": null,
     "location": null,
@@ -446,6 +457,7 @@
    {
     "title": "部門會議",
     "date": "2026-11-20",
+    "end_date": null,
     "start_time": "09:00",
     "end_time": "10:00",
     "location": null,
@@ -484,6 +496,7 @@
    {
     "title": "客戶簡報",
     "date": "2026-11-20",
+    "end_date": null,
     "start_time": "10:30",
     "end_time": "11:30",
     "location": null,
@@ -516,6 +529,7 @@
    {
     "title": "專案討論",
     "date": "2026-11-20",
+    "end_date": null,
     "start_time": "13:00",
     "end_time": "14:00",
     "location": null,
@@ -554,6 +568,7 @@
    {
     "title": "教育訓練",
     "date": "2026-11-25",
+    "end_date": null,
     "start_time": null,
     "end_time": null,
     "location": null,
@@ -590,6 +605,7 @@
    {
     "title": "每週三例會",
     "date": null,
+    "end_date": null,
     "start_time": "14:00",
     "end_time": "15:00",
     "location": null,
@@ -637,6 +653,7 @@
    {
     "title": "專案檢討",
     "date": "2026-12-05",
+    "end_date": null,
     "start_time": "14:00",
     "end_time": "16:00",
     "location": "台北辦公室",
@@ -673,6 +690,7 @@
    {
     "title": "Hello there",
     "date": null,
+    "end_date": null,
     "start_time": null,
     "end_time": null,
     "location": null,
@@ -722,6 +740,7 @@
    {
     "title": "Deadline review",
     "date": "2026-11-27",
+    "end_date": null,
     "start_time": "17:00",
     "end_time": "18:00",
     "location": null,
@@ -766,6 +785,7 @@
    {
     "title": "Planning",
     "date": "2026-12-02",
+    "end_date": null,
     "start_time": "10:00",
     "end_time": "11:00",
     "location": null,
@@ -806,6 +826,7 @@
    {
     "title": "面試",
     "date": "2026-11-21",
+    "end_date": null,
     "start_time": "14:00",
     "end_time": "15:00",
     "location": null,
@@ -844,6 +865,7 @@
    {
     "title": "Leap day party",
     "date": "2028-02-29",
+    "end_date": null,
     "start_time": "09:00",
     "end_time": "10:00",
     "location": null,
@@ -888,6 +910,7 @@
    {
     "title": "開會",
     "date": "2026-11-17",
+    "end_date": null,
     "start_time": "15:00",
     "end_time": "16:00",
     "location": null,
@@ -928,6 +951,7 @@
    {
     "title": "聖誕晚會",
     "date": "2026-12-25",
+    "end_date": null,
     "start_time": "19:00",
     "end_time": "21:00",
     "location": "宴會廳",
@@ -964,6 +988,7 @@
    {
     "title": "開會",
     "date": null,
+    "end_date": null,
     "start_time": "10:00",
     "end_time": "11:00",
     "location": null,
@@ -1011,6 +1036,7 @@
    {
     "title": "Teams 會議",
     "date": "2026-11-20",
+    "end_date": null,
     "start_time": "15:00",
     "end_time": "16:00",
     "location": null,
@@ -1049,6 +1075,7 @@
    {
     "title": "站立會議",
     "date": null,
+    "end_date": null,
     "start_time": "09:00",
     "end_time": "10:30",
     "location": null,
@@ -1092,6 +1119,7 @@
    {
     "title": "看房子",
     "date": "2026-12-05",
+    "end_date": null,
     "start_time": "16:30",
     "end_time": "17:30",
     "location": null,
@@ -1132,6 +1160,7 @@
    {
     "title": "Countdown",
     "date": "2026-12-31",
+    "end_date": null,
     "start_time": "23:00",
     "end_time": null,
     "location": null,
@@ -1173,6 +1202,7 @@
    {
     "title": "升旗",
     "date": "2027-01-01",
+    "end_date": null,
     "start_time": "09:00",
     "end_time": "10:00",
     "location": null,
@@ -1213,6 +1243,7 @@
    {
     "title": "看日出",
     "date": "2027-01-01",
+    "end_date": null,
     "start_time": "06:00",
     "end_time": "07:00",
     "location": null,
@@ -1258,6 +1289,7 @@
    {
     "title": "Review",
     "date": "2027-01-31",
+    "end_date": null,
     "start_time": "10:00",
     "end_time": "11:00",
     "location": null,
@@ -1302,6 +1334,7 @@
    {
     "title": "開工",
     "date": "2027-01-04",
+    "end_date": null,
     "start_time": "10:00",
     "end_time": "11:00",
     "location": null,
@@ -1342,6 +1375,7 @@
    {
     "title": "Checkup",
     "date": "2028-03-29",
+    "end_date": null,
     "start_time": "15:00",
     "end_time": "16:00",
     "location": null,
@@ -1380,6 +1414,7 @@
    {
     "title": "生日",
     "date": "2028-02-29",
+    "end_date": null,
     "start_time": "18:00",
     "end_time": "19:00",
     "location": null,
@@ -1418,6 +1453,7 @@
    {
     "title": "回診",
     "date": "2028-03-01",
+    "end_date": null,
     "start_time": "10:00",
     "end_time": "11:00",
     "location": null,
@@ -1456,6 +1492,7 @@
    {
     "title": "看日出",
     "date": "2027-01-01",
+    "end_date": null,
     "start_time": "06:00",
     "end_time": "07:00",
     "location": null,
@@ -1501,6 +1538,7 @@
    {
     "title": "交換禮物",
     "date": "2026-12-25",
+    "end_date": null,
     "start_time": "15:30",
     "end_time": "17:00",
     "location": null,
@@ -1539,6 +1577,7 @@
    {
     "title": "開會",
     "date": "2026-11-19",
+    "end_date": null,
     "start_time": "15:30",
     "end_time": "16:30",
     "location": null,
@@ -1570,6 +1609,425 @@
      "warnings": [
       "Low parsing confidence, please double-check"
      ],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "12/20-12/22 台北出差",
+  "expected": [
+   {
+    "title": "台北出差",
+    "date": "2026-12-20",
+    "end_date": "2026-12-22",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.85,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "12/30-1/2 跨年旅行",
+  "expected": [
+   {
+    "title": "跨年旅行",
+    "date": "2026-12-30",
+    "end_date": "2027-01-02",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.85,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "12/20 09:00 到 12/22 17:00 研習營",
+  "expected": [
+   {
+    "title": "研習營",
+    "date": "2026-12-20",
+    "end_date": "2026-12-22",
+    "start_time": "09:00",
+    "end_time": "17:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.8,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "12/20-12/22 09:00-17:00 研習",
+  "expected": [
+   {
+    "title": "研習",
+    "date": "2026-12-20",
+    "end_date": "2026-12-22",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.75,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [
+     "“09:00-17:00” may mean every day of “12/20” to “12/22”; recurring events are not supported, so one all-day event over these days is created. Set a start and end time if you want them.",
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "12月20日至22日 會議",
+  "expected": [
+   {
+    "title": "會議",
+    "date": "2026-12-20",
+    "end_date": "2026-12-22",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.85,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "下週三到週五 出差",
+  "expected": [
+   {
+    "title": "出差",
+    "date": "2026-12-16",
+    "end_date": "2026-12-18",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.85,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "Dec 30 - Jan 2 trip",
+  "expected": [
+   {
+    "title": "Trip",
+    "date": "2026-12-30",
+    "end_date": "2027-01-02",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.85,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "12/19(六)-12/21(一) 墾丁三天兩夜",
+  "expected": [
+   {
+    "title": "墾丁三天兩夜",
+    "date": "2026-12-19",
+    "end_date": "2026-12-21",
+    "start_time": null,
+    "end_time": null,
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.75,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [
+     "No event keyword found; the title was guessed from the remaining text."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "場次名稱\n2027 Chosen Festival\n\n場次日期\n2027-01-16 10:00 ~2027-01-17 22:00",
+  "expected": [
+   {
+    "title": "2027 Chosen Festival",
+    "date": "2027-01-16",
+    "end_date": "2027-01-17",
+    "start_time": "10:00",
+    "end_time": "22:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.9,
+    "missing_fields": [
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "活動名稱：年終尾牙\n活動時間：2026/12/20 18:00\n活動地點：君悅酒店",
+  "expected": [
+   {
+    "title": "年終尾牙",
+    "date": "2026-12-20",
+    "end_date": null,
+    "start_time": "18:00",
+    "end_time": "19:00",
+    "location": "君悅酒店",
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.9,
+    "missing_fields": [
+     "end_time"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "時間：12/20 9:00 開會",
+  "expected": [
+   {
+    "title": "開會",
+    "date": "2026-12-20",
+    "end_date": null,
+    "start_time": "09:00",
+    "end_time": "10:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
      "missing": [],
      "invalid_fields": []
     }

@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,9 +78,10 @@ private fun lengthText(minutes: Int): String = when {
     else -> stringResource(R.string.minutes, minutes)
 }
 
-/** A field that opens a list. */
+/** A field that opens a list: Android's standard drop-down, with its arrow. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> Choice(
+fun <T> Choice(
     label: Int,
     value: T,
     options: List<T>,
@@ -87,11 +92,19 @@ private fun <T> Choice(
     onPick: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        PickerField(label, text(value), enabled, false, remark, Modifier.fillMaxWidth(), leading?.let { { it(value) } }) {
-            open = true
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
+    ExposedDropdownMenuBox(open, onExpandedChange = { if (enabled) open = it }) {
+        OutlinedTextField(
+            text(value), {},
+            Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
+            enabled = enabled,
+            readOnly = true,
+            singleLine = true,
+            label = { Text(stringResource(label)) },
+            leadingIcon = leading?.let { { it(value) } },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+            supportingText = remark?.let { { Text(it, color = MaterialTheme.colorScheme.tertiary) } },
+        )
+        ExposedDropdownMenu(open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(text(option)) },

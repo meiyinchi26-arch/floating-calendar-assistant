@@ -67,6 +67,29 @@ def finalize(event: CalendarEvent, title_reliable: bool = True) -> CalendarEvent
     return event
 
 
+def _times_over_days(work: str, dates: date_parser.DateMatch, times: time_parser.TimeMatch,
+                     warnings: list[str]) -> tuple[time_parser.TimeMatch, bool]:
+    """An event over several days: "12/20 09:00 到 12/22 17:00" starts and ends at those times.
+
+    Times only after the last day ("12/20-12/22 09:00-17:00") may mean every day, which is a recurring event: then it
+    is one all-day event, flagged for confirmation. Returns (times, made all-day).
+    """
+    if not (times.start or times.end):
+        return times, False
+    cut = dates.separator_at
+    first = time_parser.find_time(work[:cut], dates.period_hint)
+    last = time_parser.find_time(" " * cut + work[cut:], dates.period_hint)
+    if first.start:                      # the end time, if any, is on the last day
+        both = time_parser.TimeMatch(start=first.start, end=last.start, spans=first.spans + last.spans,
+                                     ambiguous=first.ambiguous or last.ambiguous,
+                                     warnings=first.warnings + last.warnings, text=first.text)
+        return both, False
+    warnings.append(f"“{times.text}” may mean every day of “{dates.text}” to “{dates.end_text}”; "
+                    "recurring events are not supported, so one all-day event over these days is created. "
+                    "Set a start and end time if you want them.")
+    return time_parser.TimeMatch(spans=times.spans), True
+
+
 def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
     """Extract an event from selected text. ``now`` must be timezone-aware (Asia/Taipei by default)."""
     work = normalize(text[: config.MAX_SELECTION_CHARS])
@@ -89,6 +112,9 @@ def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
     period_all_day = False
 
     times = time_parser.find_time(work, dates.period_hint)
+    several_days_all_day = False
+    if dates.end_date and not all_day:
+        times, several_days_all_day = _times_over_days(work, dates, times, warnings)
     work = mask_spans(work, times.spans)
     warnings.extend(times.warnings)
     if dates.all_day_hint and not all_day and not (times.start or times.end):
@@ -121,12 +147,15 @@ def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
         location=location.location,
         description=description,
         attendees=guests,
-        is_all_day=bool(all_day) or period_all_day,
+        is_all_day=bool(all_day) or period_all_day or several_days_all_day or bool(dates.end_date and not (times.start or times.end)),
         warnings=warnings,
+        end_date=dates.end_date,
     )
+    if event.is_all_day:
+        event.start_time = event.end_time = None
     if guests:
         event.ambiguous_fields.add("attendees")   # never invite people the user has not reviewed
-    if dates.ambiguous:
+    if dates.ambiguous or several_days_all_day:
         event.ambiguous_fields.add("date")
     if times.ambiguous and not all_day and not period_all_day:
         event.ambiguous_fields.add("start_time")

@@ -79,12 +79,12 @@ def build_event_body(event: CalendarEvent, timezone: str = config.DEFAULT_TIMEZO
 
     if event.is_all_day:
         body["start"] = {"date": event.date.isoformat()}
-        body["end"] = {"date": (event.date + dt.timedelta(days=1)).isoformat()}  # end date is exclusive
+        body["end"] = {"date": (event.last_date + dt.timedelta(days=1)).isoformat()}  # end date is exclusive
     else:
         if event.start_time is None:
             raise CalendarError("The event needs a start time (or mark it as all-day).")
         start = dt.datetime.combine(event.date, event.start_time)
-        end = dt.datetime.combine(event.date, event.end_time) if event.end_time else \
+        end = dt.datetime.combine(event.last_date, event.end_time) if event.end_time else \
             start + dt.timedelta(minutes=default_duration_minutes)
         if end <= start:
             raise CalendarError("The end time must be after the start time.")

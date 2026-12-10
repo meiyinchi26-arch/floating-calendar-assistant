@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 from core.models.calendar_event import CalendarEvent
 from core.models.event_colors import EVENT_COLORS
 from ui.guest_editor import GuestEditor
-from ui.styles import color_icon
+from ui.styles import DropDown, color_icon
 from core.services.contact_parser import insert_guest, parse_guest_list, token_at
 from core.services.date_parser import format_date, parse_iso_date
 from core.services.time_parser import default_end_time, format_time, parse_time
@@ -31,6 +31,7 @@ class EventPreview(QWidget):
 
         self.title = QLineEdit()
         self.date = QLineEdit(placeholderText="YYYY-MM-DD")
+        self.end_date = QLineEdit(placeholderText="YYYY-MM-DD (empty = same day)")
         self.start = QLineEdit(placeholderText="HH:MM (24h)")
         self.end = QLineEdit(placeholderText="HH:MM (24h)")
         self.all_day = QCheckBox("All-day event")
@@ -40,7 +41,7 @@ class EventPreview(QWidget):
         self.invite.setChecked(True)
         self.description = QPlainTextEdit()
         self.description.setFixedHeight(54)
-        self.color = QComboBox()
+        self.color = DropDown()
         for cid, name, swatch in EVENT_COLORS:
             self.color.addItem(color_icon(swatch), name, cid)
         self.reminder = QSpinBox()
@@ -52,6 +53,7 @@ class EventPreview(QWidget):
         form.setVerticalSpacing(6)
         form.addRow("Title", self.title)
         form.addRow("Date", self.date)
+        form.addRow("Until", self.end_date)
         form.addRow("Start", self.start)
         form.addRow("End", self.end)
         form.addRow("", self.all_day)
@@ -82,7 +84,7 @@ class EventPreview(QWidget):
         dl.addWidget(self.note)
         dl.addWidget(self.ack)
 
-        for edit in (self.title, self.date, self.start, self.end, self.location, self.guests):
+        for edit in (self.title, self.date, self.end_date, self.start, self.end, self.location, self.guests):
             edit.textChanged.connect(self._on_edited)
         self.description.textChanged.connect(self._on_edited)
         self.reminder.valueChanged.connect(self._on_edited)
@@ -142,13 +144,14 @@ class EventPreview(QWidget):
         self._ambiguous = set(event.ambiguous_fields)
         self._warnings = list(event.warnings)
         self._confidence = event.confidence
-        widgets = (self.title, self.date, self.start, self.end, self.location,
+        widgets = (self.title, self.date, self.end_date, self.start, self.end, self.location,
                    self.description, self.reminder, self.all_day, self.ack, self.guests, self.invite,
                    self.color)
         for w in widgets:
             w.blockSignals(True)
         self.title.setText(event.title)
         self.date.setText(format_date(event.date))
+        self.end_date.setText(format_date(event.end_date) if event.several_days else "")
         self.start.setText(format_time(event.start_time))
         self.end.setText(format_time(event.end_time))
         self.all_day.setChecked(event.is_all_day)
@@ -174,6 +177,10 @@ class EventPreview(QWidget):
         date = parse_iso_date(date_text) if date_text else None
         if date_text and date is None:
             bad.append("date")
+        end_text = self.end_date.text().strip().replace("/", "-")
+        end_date = parse_iso_date(end_text) if end_text else None
+        if end_text and end_date is None:
+            bad.append("end_date")
         times = {}
         for key, edit in (("start_time", self.start), ("end_time", self.end)):
             text = edit.text().strip()
@@ -188,6 +195,7 @@ class EventPreview(QWidget):
         event = CalendarEvent(
             title=self.title.text().strip(),
             date=date,
+            end_date=end_date,
             start_time=None if all_day else times["start_time"],
             end_time=None if all_day else times["end_time"],
             location=self.location.text().strip(),
@@ -214,7 +222,7 @@ class EventPreview(QWidget):
 
     def set_highlights(self, invalid: set[str]) -> None:
         """Red = invalid/missing, solid amber = ambiguous (confirm), dashed amber = app default."""
-        mapping = {"title": self.title, "date": self.date, "start_time": self.start,
+        mapping = {"title": self.title, "date": self.date, "end_date": self.end_date, "start_time": self.start,
                    "end_time": self.end, "reminder": self.reminder, "attendees": self.guests}
         mapping["attendees"] = self.guests.entry
         for key, widget in mapping.items():
@@ -231,14 +239,15 @@ class EventPreview(QWidget):
         for widget, key in ((self.end, "end_time"), (self.reminder, "reminder")):
             if sender is widget:
                 self._defaulted.discard(key)
-        for widget, key in ((self.date, "date"), (self.start, "start_time"), (self.end, "end_time")):
+        for widget, key in ((self.date, "date"), (self.end_date, "date"), (self.start, "start_time"),
+                            (self.end, "end_time")):
             if sender is widget:
                 self._ambiguous.discard(key)
         if sender is self.guests:
             self._ambiguous.discard("attendees")
         if sender is self.all_day:
             self._ambiguous.discard("start_time")
-        if sender in (self.start, self.all_day):
+        if sender in (self.start, self.all_day, self.date, self.end_date):
             self._apply_default_end()
         self._sync_all_day()
         self._sync_guests()
@@ -250,14 +259,27 @@ class EventPreview(QWidget):
         start = None if self.all_day.isChecked() else parse_time(self.start.text().strip())
         if start is None or (self.end.text().strip() and "end_time" not in self._defaulted):
             return  # nothing to base a default on, or the user typed their own end time
+        if self._several_days():
+            if "end_time" in self._defaulted:      # the default length would end on the first day
+                self._set_end("")
+                self._defaulted.discard("end_time")
+            return
         end = default_end_time(start, self._default_duration)
-        self.end.blockSignals(True)
-        self.end.setText(format_time(end))
-        self.end.blockSignals(False)
+        self._set_end(format_time(end))
         if end:
             self._defaulted.add("end_time")
         else:
             self._defaulted.discard("end_time")
+
+    def _several_days(self) -> bool:
+        first = parse_iso_date(self.date.text().strip().replace("/", "-"))
+        last = parse_iso_date(self.end_date.text().strip().replace("/", "-"))
+        return first is not None and last is not None and last != first
+
+    def _set_end(self, text: str) -> None:
+        self.end.blockSignals(True)
+        self.end.setText(text)
+        self.end.blockSignals(False)
 
     def _sync_guests(self) -> None:
         self.invite.setEnabled(bool(self.guests.text().strip()))

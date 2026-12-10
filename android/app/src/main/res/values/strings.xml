@@ -21,6 +21,8 @@
 
     <string name="label_title">標題</string>
     <string name="label_date">日期</string>
+    <string name="label_end_date">結束日期</string>
+    <string name="same_day">同一天</string>
     <string name="label_start">開始</string>
     <string name="label_end">結束</string>
     <string name="label_location">地點</string>
@@ -41,7 +43,7 @@
     <string name="needs_attention">需要補充或確認</string>
     <string name="not_ready">還有活動需要補充或確認。</string>
 
-    <string name="calendar">行事曆：%1$s</string>
+    <string name="calendar">要加入的行事曆</string>
     <string name="create">建立</string>
     <string name="create_several">建立 %1$d 個活動</string>
     <string name="create_remaining">建立剩下的 %1$d 個</string>

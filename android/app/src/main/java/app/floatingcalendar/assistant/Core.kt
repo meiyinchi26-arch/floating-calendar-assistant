@@ -44,6 +44,7 @@ data class Draft(
     val key: Int,
     val title: String = "",
     val date: LocalDate? = null,
+    val endDate: LocalDate? = null, // the last day of an event over several days; null = the same day
     val start: LocalTime? = null,
     val end: LocalTime? = null,
     val allDay: Boolean = false,
@@ -61,7 +62,13 @@ data class Draft(
     val defaultDuration: Int = Prefs.DEFAULT.duration,
 ) {
     // Editing a field makes it the user's own value: it is no longer a guess or a default (as in the Windows app).
-    fun withDate(value: LocalDate) = copy(date = value, ambiguous = ambiguous - "date")
+    val severalDays get() = date != null && endDate != null && endDate != date
+
+    fun withDate(value: LocalDate) = copy(date = value, ambiguous = ambiguous - "date").followStart()
+
+    /** Null, or the same day as [date], makes it an event within one day. */
+    fun withEndDate(value: LocalDate?) =
+        copy(endDate = value?.takeIf { it != date }, ambiguous = ambiguous - "date").followStart()
 
     fun withStart(value: LocalTime) = copy(start = value, ambiguous = ambiguous - "start_time").followStart()
 
@@ -86,6 +93,8 @@ data class Draft(
     /** The end time follows the start as long as it is only a default. */
     private fun followStart(): Draft {
         if (allDay || start == null || (end != null && "end_time" !in defaulted)) return this
+        // Over several days the default length would end on the first day: the user sets the end.
+        if (severalDays) return copy(end = null, defaulted = defaulted - "end_time")
         val next = start.plusMinutes(defaultDuration.toLong())
         return if (next > start) {
             copy(end = next, defaulted = defaulted + "end_time")
@@ -97,6 +106,7 @@ data class Draft(
     fun toJson(): JSONObject = JSONObject()
         .put("title", title)
         .put("date", date?.toString() ?: JSONObject.NULL)
+        .put("end_date", endDate?.toString() ?: JSONObject.NULL)
         .put("start_time", start?.toString() ?: JSONObject.NULL)
         .put("end_time", end?.toString() ?: JSONObject.NULL)
         .put("is_all_day", allDay)
@@ -201,6 +211,7 @@ class Core(context: Context) {
         key = key,
         title = o.getString("title"),
         date = o.text("date")?.let(LocalDate::parse),
+        endDate = o.text("end_date")?.let(LocalDate::parse),
         start = o.text("start_time")?.let(LocalTime::parse),
         end = o.text("end_time")?.let(LocalTime::parse),
         allDay = o.getBoolean("is_all_day"),

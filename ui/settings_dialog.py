@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 import config
 from core.models.event_colors import EVENT_COLORS, normalize as normalize_color
-from ui.styles import color_icon
+from ui.styles import DropDown, color_icon
 from core.storage.settings import MAX_DURATION, MAX_REMINDER, MIN_DURATION
 from desktop.settings import Settings, validate_settings
 
@@ -30,7 +30,7 @@ class SettingsDialog(QDialog):
         self._base = settings
         self.hotkey = QKeySequenceEdit(QKeySequence(settings.hotkey))
         self.hotkey.setMaximumSequenceLength(1)
-        self.timezone = QComboBox()
+        self.timezone = DropDown()
         self.timezone.setEditable(True)
         zones = list(config.COMMON_TIMEZONES)
         if settings.timezone not in zones:
@@ -45,7 +45,7 @@ class SettingsDialog(QDialog):
         self.reminder.setRange(0, MAX_REMINDER)
         self.reminder.setSuffix(" min before")
         self.reminder.setValue(settings.reminder_minutes)
-        self.color = QComboBox()
+        self.color = DropDown()
         for cid, name, swatch in EVENT_COLORS:
             self.color.addItem(color_icon(swatch), name, cid)
         self.color.setCurrentIndex(max(0, self.color.findData(normalize_color(settings.default_color_id))))

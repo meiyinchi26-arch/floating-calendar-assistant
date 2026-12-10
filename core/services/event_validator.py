@@ -9,7 +9,7 @@ from core.models.calendar_event import CalendarEvent
 from core.services.time_parser import default_end_time
 
 LOW_CONFIDENCE = 0.6
-_LABELS = {"date": "date", "start_time": "start time", "end_time": "end time", "title": "title",
+_LABELS = {"date": "date", "end_date": "end date", "start_time": "start time", "end_time": "end time", "title": "title",
            "attendees": "guests"}
 
 
@@ -33,7 +33,7 @@ def apply_defaults(event: CalendarEvent, default_duration_minutes: int, default_
     event.reminder_minutes = default_reminder_minutes
     event.color_id = default_color_id
     event.defaulted_fields.add("reminder")
-    if not event.is_all_day and event.start_time and event.end_time is None:
+    if not event.is_all_day and event.start_time and event.end_time is None and not event.several_days:
         end = default_end_time(event.start_time, default_duration_minutes)
         if end is not None:
             event.end_time = end
@@ -66,14 +66,23 @@ def validate(event: CalendarEvent, today: dt.date, format_errors: Sequence[str] 
     elif event.date < today:
         result.warnings.append("The date is in the past")
 
+    several = event.several_days
+    if event.date is not None and event.end_date is not None and event.end_date < event.date:
+        result.errors.append("The end date must not be before the start date")
+        result.invalid_fields.add("end_date")
+        several = False
+
     if not event.is_all_day:
         if event.start_time is None:
             need("start_time")
         if event.end_time is None:
-            if event.start_time is not None and "end_time" not in result.invalid_fields:
+            if several:
+                need("end_time")             # the default length would end on the first day
+            elif event.start_time is not None and "end_time" not in result.invalid_fields:
                 result.missing_optional.append("end time")
                 result.warnings.append("No end time set")
-        elif event.start_time is not None and event.end_time <= event.start_time:
+        elif event.start_time is not None and event.date is not None and \
+                dt.datetime.combine(event.last_date, event.end_time) <= dt.datetime.combine(event.date, event.start_time):
             result.errors.append("End time must be after start time")
             result.invalid_fields.add("end_time")
 

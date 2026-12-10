@@ -20,7 +20,7 @@ from typing import Optional
 
 from core import config
 from core.models.calendar_event import CalendarEvent
-from core.services import date_parser, event_parser, location_parser, time_parser
+from core.services import date_parser, event_parser, form_parser, location_parser, time_parser
 from core.services.text_preprocessor import mask_spans, normalize
 
 _BULLET = re.compile(r"^\s*(?:[-•*·・>►▶■□◆◇→]|[①-⑳]|\(?\d{1,2}[.)、）]\)?)\s+")
@@ -114,6 +114,10 @@ def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
         if not line:
             blank = True
             continue
+        if date_parser.find_date(line, now).end_date:     # "12/20 09:00 到 12/22 17:00" is one event
+            out.append((line, blank, False))
+            blank = False
+            continue
         pieces, start = [], 0
         for m in _SPLIT_AT.finditer(line):
             head, tail = line[start:m.start()], line[m.end():]
@@ -159,6 +163,9 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     text = text[: config.MAX_SELECTION_CHARS]
     if not normalize(text):
         return []
+    form = form_parser.parse_form(text, now)          # "場次名稱 / 2027 Chosen Festival / 場次日期 / ..."
+    if form:
+        return form
     lines = _segment(text, now)
     item_count = sum(1 for line, _, split in lines if split or _is_item(_BULLET.sub("", line, count=1), now))
     if item_count < 2:
