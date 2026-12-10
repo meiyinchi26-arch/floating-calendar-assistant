@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 import config
 from core.models.event_colors import EVENT_COLORS, normalize as normalize_color
-from ui.styles import color_icon
+from ui.styles import DropDown, color_icon
 from core.storage.settings import MAX_DURATION, MAX_REMINDER, MIN_DURATION
 from desktop.settings import Settings, validate_settings
 
@@ -30,7 +30,7 @@ class SettingsDialog(QDialog):
         self._base = settings
         self.hotkey = QKeySequenceEdit(QKeySequence(settings.hotkey))
         self.hotkey.setMaximumSequenceLength(1)
-        self.timezone = QComboBox()
+        self.timezone = DropDown()
         self.timezone.setEditable(True)
         zones = list(config.COMMON_TIMEZONES)
         if settings.timezone not in zones:
@@ -45,12 +45,14 @@ class SettingsDialog(QDialog):
         self.reminder.setRange(0, MAX_REMINDER)
         self.reminder.setSuffix(" min before")
         self.reminder.setValue(settings.reminder_minutes)
-        self.color = QComboBox()
+        self.color = DropDown()
         for cid, name, swatch in EVENT_COLORS:
             self.color.addItem(color_icon(swatch), name, cid)
         self.color.setCurrentIndex(max(0, self.color.findData(normalize_color(settings.default_color_id))))
         self.suggest = QCheckBox("Suggest guests from my recent calendar events")
         self.suggest.setChecked(settings.suggest_guests_from_calendar)
+        self.conflicts = QCheckBox("Point out events in my calendars at the same time")
+        self.conflicts.setChecked(settings.check_conflicts)
         self.autostart = QCheckBox("Start with Windows")
         self.autostart.setChecked(start_with_windows)
         self.error = QLabel("")
@@ -64,6 +66,7 @@ class SettingsDialog(QDialog):
         form.addRow("Default reminder", self.reminder)
         form.addRow("Default event color", self.color)
         form.addRow("", self.suggest)
+        form.addRow("", self.conflicts)
         form.addRow("", self.autostart)
         note = QLabel("The default duration is only used when the text gives no end time; "
                       "the preview marks it as a default. Hotkey changes apply immediately.\n"
@@ -97,6 +100,7 @@ class SettingsDialog(QDialog):
         s.reminder_minutes = self.reminder.value()
         s.default_color_id = self.color.currentData() or ""
         s.suggest_guests_from_calendar = self.suggest.isChecked()
+        s.check_conflicts = self.conflicts.isChecked()
         self._result = SettingsResult(s, self.autostart.isChecked())
         self.accept()
 

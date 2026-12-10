@@ -5,22 +5,31 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 private val DURATIONS = listOf(15, 30, 45, 60, 90, 120, 180)
@@ -43,6 +52,12 @@ fun SettingsSection(model: EventsViewModel) {
         ColorField(R.string.setting_color, prefs.colorId, enabled) { model.change(prefs.copy(colorId = it)) }
         Choice(R.string.setting_timezone, prefs.timezone, prefs.timezones, enabled, text = { it }) {
             model.change(prefs.copy(timezone = it))
+        }
+        Row(Modifier.fillMaxWidth().toggleable(prefs.checkConflicts, enabled, Role.Switch) {
+            model.change(prefs.copy(checkConflicts = it))
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.setting_conflicts), Modifier.weight(1f))
+            Switch(prefs.checkConflicts, null, enabled = enabled)
         }
         Note(stringResource(R.string.settings_note))
         Note(stringResource(R.string.version, BuildConfig.VERSION_NAME))
@@ -74,9 +89,10 @@ private fun lengthText(minutes: Int): String = when {
     else -> stringResource(R.string.minutes, minutes)
 }
 
-/** A field that opens a list. */
+/** A field that opens a list: Android's standard drop-down, with its arrow. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> Choice(
+fun <T> Choice(
     label: Int,
     value: T,
     options: List<T>,
@@ -87,11 +103,19 @@ private fun <T> Choice(
     onPick: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        PickerField(label, text(value), enabled, false, remark, Modifier.fillMaxWidth(), leading?.let { { it(value) } }) {
-            open = true
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
+    ExposedDropdownMenuBox(open, onExpandedChange = { if (enabled) open = it }) {
+        OutlinedTextField(
+            text(value), {},
+            Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
+            enabled = enabled,
+            readOnly = true,
+            singleLine = true,
+            label = { Text(stringResource(label)) },
+            leadingIcon = leading?.let { { it(value) } },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+            supportingText = remark?.let { { Text(it, color = MaterialTheme.colorScheme.tertiary) } },
+        )
+        ExposedDropdownMenu(open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(text(option)) },

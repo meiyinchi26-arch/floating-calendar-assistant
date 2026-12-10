@@ -17,6 +17,7 @@ class CalendarEvent:
 
     title: str = ""
     date: Optional[dt.date] = None
+    end_date: Optional[dt.date] = None                  # last day of an event over several days; None = same day
     start_time: Optional[dt.time] = None
     end_time: Optional[dt.time] = None
     location: str = ""
@@ -38,17 +39,27 @@ class CalendarEvent:
         """The reverse of ``to_dict`` (missing keys get their defaults). Raises ValueError for a malformed date or time."""
         names = {f.name for f in fields(cls)}
         values = {k: v for k, v in data.items() if k in names and v is not None}
-        for key, convert in (("date", dt.date.fromisoformat), ("start_time", dt.time.fromisoformat),
+        for key, convert in (("date", dt.date.fromisoformat), ("end_date", dt.date.fromisoformat), ("start_time", dt.time.fromisoformat),
                              ("end_time", dt.time.fromisoformat), ("defaulted_fields", set), ("ambiguous_fields", set)):
             if key in values:
                 values[key] = convert(values[key])
         return cls(**values)
+
+    @property
+    def last_date(self) -> Optional[dt.date]:
+        """The day the event ends: ``end_date``, or ``date`` for an event within one day."""
+        return self.end_date or self.date
+
+    @property
+    def several_days(self) -> bool:
+        return self.date is not None and self.end_date is not None and self.end_date != self.date
 
     def to_dict(self) -> dict:
         """JSON-friendly representation (the unified parser output structure)."""
         return {
             "title": self.title,
             "date": self.date.isoformat() if self.date else None,
+            "end_date": self.end_date.isoformat() if self.end_date else None,
             "start_time": self.start_time.strftime("%H:%M") if self.start_time else None,
             "end_time": self.end_time.strftime("%H:%M") if self.end_time else None,
             "location": self.location or None,

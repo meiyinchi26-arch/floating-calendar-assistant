@@ -156,6 +156,52 @@ def _room_code(text: str) -> Optional[LocationMatch]:
     return None
 
 
+# A line that is only a place, as event pages list them: an address, a venue, or just a city.
+_ADDRESS_LINE = re.compile(
+    r"^(?:\d{3,6}\s*)?(?:[\u4e00-\u9fff]{1,3}[市縣])?[\u4e00-\u9fff]{1,4}[區鄉鎮市](?:[\u4e00-\u9fff]{1,4}[里村])?"
+    r"(?:\d+鄰)?[\u4e00-\u9fff\d]{1,8}?(?:路|街|大道)(?:[一二三四五六七八九十\d]+段)?(?:\d+巷)?(?:\d+弄)?"
+    r"\d+(?:-\d+)?號(?:\s*\d+樓(?:之\d+)?)?(?:\s*[(（][^)）]{1,20}[)）])?$")
+_VENUE_ENDS = ("展覽館", "會展中心", "展演中心", "中心", "館", "廣場", "公園", "體育場", "巨蛋", "會館", "劇院", "劇場",
+               "音樂廳", "大學", "學院", "飯店", "酒店", "旅館", "車站", "夜市", "商場", "百貨", "園區", "會場", "會議室",
+               "教室", "餐廳", "大樓", "大廈", "機場", "寺", "廟", "教堂", "廳")
+_NOT_A_PLACE_LINE = re.compile(r"[,，。;；:：!！?？]")
+
+
+def place_line(line: str) -> int:
+    """How much a whole line looks like a place: 3 an address, 2 a venue, 1 a city or region, 0 not a place."""
+    line = line.strip()
+    if not 2 <= len(line) <= 40:
+        return 0
+    if _ADDRESS_LINE.match(line):
+        return 3
+    if len(line) > 25 or _NOT_A_PLACE_LINE.search(line) or lexicon.has_event_keyword(line):
+        return 0
+    if line.endswith(_VENUE_ENDS):
+        return 2
+    if line.rstrip("市縣") in lexicon.PLACE_NAMES_ZH:
+        return 1
+    return 0
+
+
+def find_place_line(text: str, skip: Optional[tuple[int, int]] = None) -> LocationMatch:
+    """The line of ``text`` that best looks like a place (an address before a venue before a city), or nothing.
+
+    For pages that list the place on a line of its own ("高雄展覽館", "基隆市仁愛區忠一路3-2號"). ``skip`` is a span
+    that is not a place even if it looks like one (the event's name, "展昭高雄寵物用品展-獨霸場").
+    """
+    best, best_grade, offset = LocationMatch(), 0, 0
+    for line in text.split("\n"):
+        start = offset + len(line) - len(line.lstrip())
+        end = offset + len(line.rstrip())
+        offset += len(line) + 1
+        if skip and start < skip[1] and skip[0] < end:
+            continue
+        grade = place_line(line)
+        if grade > best_grade:
+            best, best_grade = LocationMatch(line.strip(), (start, end)), grade
+    return best
+
+
 def find_location(text: str) -> LocationMatch:
     """Return the location phrase and the span (keyword included) to remove from the title text."""
     return (_labeled(_ZH_LABELED, _ZH_LABEL_STOP, text, 60)

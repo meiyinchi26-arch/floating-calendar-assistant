@@ -15,6 +15,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -56,6 +57,10 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     var prefs by mutableStateOf(Prefs.DEFAULT)
         private set
 
+    /** What is already at the same time as the drafts (empty while not checked, or when switched off). */
+    var conflicts by mutableStateOf(Conflicts())
+        private set
+
     /** While [creating]: how many of how many have an answer. */
     var progress by mutableStateOf(0 to 0)
         private set
@@ -72,6 +77,8 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     private var text: String? = null
     private var reading: Job? = null
     private var createAfterSignIn = false
+    private var conflictCheck: Job? = null
+    private var conflictsCheckedFor: Any? = null
 
     private val loading = viewModelScope.launch { guarded { prefs = core.loadPrefs() } }
 
@@ -85,7 +92,13 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     /** Change settings; they apply to the next text that is read. */
     fun change(next: Prefs) {
         val changes = next.changesFrom(prefs)
+        val recheck = next.timezone != prefs.timezone || next.duration != prefs.duration ||
+            next.checkConflicts != prefs.checkConflicts
         prefs = next
+        if (recheck) {
+            conflictsCheckedFor = null
+            checkConflicts()
+        }
         viewModelScope.launch { guarded { core.savePrefs(changes) } }
     }
 
@@ -99,6 +112,8 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         text = newText
         message = null
         items = emptyList()
+        conflicts = Conflicts()
+        conflictsCheckedFor = null
         phase = Phase.READING
         reading?.cancel()
         reading = viewModelScope.launch {
@@ -106,6 +121,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
                 loading.join()
                 items = core.parse(newText, prefs).map { (draft, check) -> Item(draft, check) }
                 phase = Phase.READY
+                checkConflicts()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -121,6 +137,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         val draft = change(item.draft)
         if (creating || item.done || draft == item.draft) return
         replace(key) { it.copy(draft = draft, check = null, result = null) }
+        checkConflicts()
         viewModelScope.launch {
             guarded {
                 val check = core.check(draft, prefs)
@@ -131,10 +148,12 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     fun include(key: Int, value: Boolean) {
         if (!creating) replace(key) { it.copy(included = value) }
+        checkConflicts()
     }
 
     fun remove(key: Int) {
         if (!creating) items = items.filter { it.draft.key != key || it.done }
+        checkConflicts()
     }
 
     /** Give the guests and the color of this event to all others that are not created yet. */
@@ -237,9 +256,41 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
             }
             if (list.error.isEmpty()) {
                 calendars = list.calendars
+                checkConflicts()
                 if (prefs.calendarId != "primary" && calendars.none { it.id == prefs.calendarId }) chooseCalendar("primary")
             } else if (report) {
                 message = Message(R.string.google_says, list.error)
+            }
+        }
+    }
+
+    // -- events already at the same time --------------------------------------------------------------
+
+    /** Look for events at the same time in all the calendars, once the edits stop; only when signed in. */
+    private fun checkConflicts() {
+        conflictCheck?.cancel()
+        if (!prefs.checkConflicts) {
+            conflicts = Conflicts()
+            return
+        }
+        conflictCheck = viewModelScope.launch {
+            delay(CONFLICT_DELAY_MS)
+            val drafts = remaining.map { it.draft }
+            val wanted = drafts.map { listOf(it.key, it.date, it.endDate, it.start, it.end, it.allDay) }
+            if (creating || google != Google.SIGNED_IN || phase != Phase.READY || wanted == conflictsCheckedFor) {
+                return@launch
+            }
+            try {
+                val token = (access.request() as? Access.Granted)?.token ?: return@launch // never opens a screen
+                val found = core.conflicts(token, drafts, prefs)
+                if (found.needsSignIn) access.discard(token) // a new token next time
+                conflictsCheckedFor = wanted.takeIf { found.error.isEmpty() && !found.needsSignIn }
+                conflicts = found
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { // the check is a help: it never stops the user
+                Log.w(TAG, "Conflict check failed: ${e.javaClass.simpleName}")
+                conflicts = Conflicts(error = e.message.orEmpty())
             }
         }
     }
@@ -306,5 +357,6 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     private companion object {
         const val TAG = "FloatingCalendar"
         const val NONCE = "nonce"
+        const val CONFLICT_DELAY_MS = 700L
     }
 }

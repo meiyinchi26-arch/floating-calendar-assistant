@@ -311,3 +311,66 @@ def test_height_follows_event_count_capped_at_screen_and_all_edges_resize(app):
     assert not w._edges_at(QPoint(W // 2, H // 2))
     w.deleteLater()
     app.processEvents()
+
+
+class CalendarsApi:
+    """calendarList.list and events.list only: one read-only calendar with one meeting in it."""
+
+    def __init__(self):
+        self.listed = []
+
+    def calendarList(self):
+        return self
+
+    def events(self):
+        return self
+
+    def list(self, **kw):
+        if "calendarId" not in kw:
+            return NS(execute=lambda: {"items": [{"id": "w", "summary": "Work", "accessRole": "reader"}]})
+        self.listed.append(kw)
+        return NS(execute=lambda: {"items": [{"summary": "週會", "start": {"dateTime": "2026-11-20T09:30:00+08:00"},
+                                              "end": {"dateTime": "2026-11-20T10:30:00+08:00"}}]})
+
+
+def test_flow_points_out_events_at_the_same_time(controller, app):
+    from core.services.calendar_service import CalendarService
+    api = CalendarsApi()
+    controller.conflict_service = lambda: CalendarService(lambda: api, sleep=lambda s: None)
+    capture(controller, app, "2026-11-20\n0900 部門會議\n1300 專案討論")
+    w = controller.widget
+    assert pump(app, lambda: w.conflicts_of(0))
+    assert w.conflicts_of(0) == ["“週會” (Work, 11/20 09:30–10:30)"] and w.conflicts_of(1) == []
+    assert "At the same time: “週會”" in w._conflict_label.text() and w._conflict_label.isVisible()
+    assert "⚠ overlap" in w._list.item(0).text() and "overlap" not in w._list.item(1).text()
+    w._list.setCurrentRow(1)
+    assert not w._conflict_label.isVisible()
+    calls = len(api.listed)
+    w._list.setCurrentRow(0)                       # nothing changed: Google is not asked again
+    pump(app, lambda: False, timeout=1.0)
+    assert len(api.listed) == calls
+    w.preview.start.setText("11:00")          # moved away from the meeting
+    assert pump(app, lambda: not w.conflicts_of(0))
+    assert len(api.listed) == calls + 1
+
+
+def test_flow_conflicts_are_not_checked_when_switched_off(controller, app):
+    from core.services.calendar_service import CalendarService
+    api = CalendarsApi()
+    controller.conflict_service = lambda: CalendarService(lambda: api, sleep=lambda s: None)
+    controller._settings.check_conflicts = False
+    capture(controller, app, "2026-11-20\n0900 部門會議\n1300 專案討論")
+    pump(app, lambda: False, timeout=1.2)
+    assert api.listed == [] and controller.widget.conflicts_of(0) == []
+
+
+def test_map_button_opens_the_place_in_google_maps(widget):
+    opened = []
+    widget.open_link_requested.connect(opened.append)
+    assert widget.preview.location.text() == "62500" and widget.preview.map_button.isEnabled()
+    widget.preview.map_button.click()
+    assert opened == ["https://www.google.com/maps/search/?api=1&query=62500"]
+    widget._list.setCurrentRow(1)                     # no location
+    assert not widget.preview.map_button.isEnabled()
+    widget.preview.location.setText("台北 101")
+    assert widget.preview.map_button.isEnabled()

@@ -62,6 +62,11 @@ def _truncate(s: str) -> str:
     return cut.rstrip() + "…"
 
 
+def headline_title(line: str) -> str:
+    """A name line kept as written ("LOOK! KEELUNG｜基隆不打羊！17 公尺聖誕樹光影展"): only edges trimmed, long ones cut."""
+    return _truncate(tidy(line).strip(" \t-–—:：、·•*"))
+
+
 def _reliable_guess(s: str) -> bool:
     """A keyword-less title is accepted only if it is short and not just filler."""
     if not 2 <= len(s) <= 40 or not re.search(r"\w", s):

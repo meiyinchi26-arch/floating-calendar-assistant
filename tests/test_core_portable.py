@@ -51,4 +51,4 @@ def test_settings_file_of_earlier_versions_still_loads(tmp_path):
     settings = Settings.load(path)
     assert {k: getattr(settings, k) for k in old} == old
     settings.save(path)
-    assert json.loads(path.read_text(encoding="utf-8")) == old
+    assert json.loads(path.read_text(encoding="utf-8")) == {**old, "check_conflicts": True}   # new settings get defaults

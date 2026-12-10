@@ -21,6 +21,7 @@ class Settings:
     calendar_id: str = "primary"   # last calendar chosen in the picker
     default_color_id: str = ""    # Google event colorId; "" = calendar default
     suggest_guests_from_calendar: bool = True   # read guests of recent events to improve suggestions
+    check_conflicts: bool = True   # point out events in the user's calendars that overlap the new ones
 
     @classmethod
     def load(cls: type[S], path: Path) -> S:

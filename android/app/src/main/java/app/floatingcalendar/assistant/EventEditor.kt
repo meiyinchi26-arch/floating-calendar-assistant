@@ -1,5 +1,6 @@
 package app.floatingcalendar.assistant
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
@@ -18,12 +19,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -33,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +49,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/M/d（EEE）", Locale.TRADITIONAL_CHINESE)
+private val SHORT_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d（EEE）", Locale.TRADITIONAL_CHINESE)
 
 /** The events found in the text, editable, with the calendar to use and the button that creates them. */
 @Composable
@@ -94,6 +93,11 @@ private fun Events(model: EventsViewModel) {
     }
     if (model.items.all { it.done }) return
     CalendarChoice(model)
+    val unchecked = model.conflicts.unchecked
+    when {
+        model.conflicts.error.isNotEmpty() -> Note(stringResource(R.string.conflicts_failed))
+        unchecked.isNotEmpty() -> Note(stringResource(R.string.conflicts_unchecked, unchecked.joinToString("、")))
+    }
     val count = model.remaining.size
     Button(onClick = model::create, Modifier.fillMaxWidth(), enabled = model.canCreate) {
         Text(
@@ -113,23 +117,9 @@ private fun Events(model: EventsViewModel) {
 @Composable
 private fun CalendarChoice(model: EventsViewModel) {
     if (model.calendars.isEmpty()) return
-    var open by remember { mutableStateOf(false) }
-    val chosen = model.calendars.firstOrNull { it.id == model.prefs.calendarId } ?: model.calendars.firstOrNull { it.primary }
-    Box {
-        OutlinedButton(onClick = { open = true }, Modifier.fillMaxWidth(), enabled = !model.creating) {
-            Text(stringResource(R.string.calendar, chosen?.name.orEmpty()))
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            model.calendars.forEach { calendar ->
-                DropdownMenuItem(
-                    text = { Text(calendar.name) },
-                    onClick = {
-                        open = false
-                        model.chooseCalendar(if (calendar.primary) "primary" else calendar.id)
-                    },
-                )
-            }
-        }
+    val chosen = model.calendars.firstOrNull { it.id == model.prefs.calendarId } ?: model.calendars.first { it.primary }
+    Choice(R.string.calendar, chosen, model.calendars, !model.creating, text = { it.name }) {
+        model.chooseCalendar(if (it.primary) "primary" else it.id)
     }
 }
 
@@ -152,6 +142,7 @@ private fun EventCard(item: Item, several: Boolean, model: EventsViewModel) {
                     }
                 }
             }
+            if (item.toCreate) ConflictNote(model.conflicts.byKey[key].orEmpty())
             // The only one left, after removing the others, is always open.
             if ((open || !several) && !item.done) {
                 Fields(item, !model.creating) { model.edit(key, it) }
@@ -177,6 +168,30 @@ private fun EventCard(item: Item, several: Boolean, model: EventsViewModel) {
     }
 }
 
+/** What is already at the same time: a warning only, it never stops the event from being created. */
+@Composable
+private fun ConflictNote(clashes: List<Clash>) {
+    if (clashes.isEmpty()) return
+    val lines = clashes.take(3).map { clash ->
+        val title = clash.title.ifBlank { stringResource(R.string.no_title) }
+        val time = if (clash.allDay) stringResource(R.string.clash_all_day, clash.time) else clash.time
+        if (clash.sameText) stringResource(R.string.clash_same_text, title, time)
+        else stringResource(R.string.clash, title, clash.calendar, time)
+    } + listOfNotNull(clashes.size.takeIf { it > 3 }?.let { stringResource(R.string.clash_more, it - 3) })
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.small) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                stringResource(R.string.same_time_title),
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            lines.forEach {
+                Text(it, color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
 @Composable
 private fun Summary(item: Item, modifier: Modifier) {
     val draft = item.draft
@@ -187,7 +202,9 @@ private fun Summary(item: Item, modifier: Modifier) {
     }
     Column(modifier) {
         Text(draft.title.ifBlank { stringResource(R.string.no_title) }, style = MaterialTheme.typography.titleLarge)
-        Text(draft.date?.format(DATE_FORMAT) ?: stringResource(R.string.no_date))
+        val last = draft.endDate?.takeIf { draft.severalDays }
+        val days = draft.date?.format(DATE_FORMAT)?.let { if (last != null) "$it – ${last.format(SHORT_DATE_FORMAT)}" else it }
+        Text(days ?: stringResource(R.string.no_date))
         Text(time)
         if (draft.location.isNotBlank()) Text(draft.location)
         when (item.result?.status) {
@@ -214,7 +231,11 @@ private fun Fields(item: Item, enabled: Boolean, edit: ((Draft) -> Draft) -> Uni
     }
 
     InputField(R.string.label_title, draft.title, enabled, "title" in invalid) { v -> edit { it.copy(title = v) } }
-    DateField(draft.date, enabled, "date" in invalid, remark("date")) { v -> edit { it.withDate(v) } }
+    DateField(R.string.label_date, draft.date, enabled, "date" in invalid, remark("date")) { v -> edit { it.withDate(v) } }
+    DateField(
+        R.string.label_end_date, draft.endDate.takeIf { draft.severalDays }, enabled, "end_date" in invalid,
+        null, empty = stringResource(R.string.same_day), from = draft.date, onClear = { edit { it.withEndDate(null) } },
+    ) { v -> edit { it.withEndDate(v) } }
     Toggle(R.string.all_day, draft.allDay, enabled) { v -> edit { it.withAllDay(v) } }
     if (!draft.allDay) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -227,7 +248,10 @@ private fun Fields(item: Item, enabled: Boolean, edit: ((Draft) -> Draft) -> Uni
             }
         }
     }
-    InputField(R.string.label_location, draft.location, enabled, false, remark("location")) { v ->
+    val browser = LocalUriHandler.current
+    InputField(R.string.label_location, draft.location, enabled, false, remark("location"), trailing = mapsUrl(draft.location)?.let { url ->
+        { TextButton(onClick = { browser.openUri(url) }) { Text(stringResource(R.string.open_map)) } }
+    }) { v ->
         edit { it.withLocation(v) }
     }
     InputField(
@@ -257,6 +281,7 @@ private fun InputField(
     remark: String? = null,
     keyboard: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -265,10 +290,19 @@ private fun InputField(
         isError = error,
         singleLine = singleLine,
         label = { Text(stringResource(label)) },
+        trailingIcon = trailing,
         supportingText = remark?.let { { Remark(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
     )
 }
+
+/**
+ * A Google Maps search for the place, as core/services/maps.py makes it: no API key, and the Maps app opens it if it is
+ * installed. Null when there is no place.
+ */
+fun mapsUrl(place: String): String? = place.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    .takeIf { it.isNotEmpty() }
+    ?.let { "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(it) }
 
 /** Looks like a text field, but opens a picker. */
 @Composable
@@ -300,13 +334,22 @@ fun PickerField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateField(date: LocalDate?, enabled: Boolean, error: Boolean, remark: String?, onPick: (LocalDate) -> Unit) {
+private fun DateField(
+    label: Int,
+    date: LocalDate?,
+    enabled: Boolean,
+    error: Boolean,
+    remark: String?,
+    empty: String = stringResource(R.string.no_date),
+    from: LocalDate? = null,
+    onClear: (() -> Unit)? = null,
+    onPick: (LocalDate) -> Unit,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val shown = date?.format(DATE_FORMAT) ?: stringResource(R.string.no_date)
-    PickerField(R.string.label_date, shown, enabled, error, remark, Modifier.fillMaxWidth()) { open = true }
+    PickerField(label, date?.format(DATE_FORMAT) ?: empty, enabled, error, remark, Modifier.fillMaxWidth()) { open = true }
     if (!open) return
     // The picker counts in UTC days.
-    val state = rememberDatePickerState((date ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    val state = rememberDatePickerState((date ?: from ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     DatePickerDialog(
         onDismissRequest = { open = false },
         confirmButton = {
@@ -315,7 +358,14 @@ private fun DateField(date: LocalDate?, enabled: Boolean, error: Boolean, remark
                 state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
             }) { Text(stringResource(R.string.ok)) }
         },
-        dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = {
+            Row {
+                if (onClear != null) {
+                    TextButton(onClick = { open = false; onClear() }) { Text(stringResource(R.string.same_day)) }
+                }
+                TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        },
     ) { DatePicker(state) }
 }
 

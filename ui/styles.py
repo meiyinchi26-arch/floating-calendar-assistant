@@ -1,8 +1,9 @@
 """Windows 11-inspired styling."""
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QComboBox
 
 STYLESHEET = """
 #card { background: #fbfbfc; border: 1px solid #e3e5e8; border-radius: 12px; }
@@ -11,14 +12,18 @@ QLabel { color: #1f2328; font-family: "Segoe UI Variable", "Segoe UI", sans-seri
 #sectionLabel { color: #656d76; font-size: 11px; }
 #statusText { color: #424a53; }
 #hint { color: #9a6700; font-size: 11px; }
+#conflict { color: #9a6700; background: #fff8e6; border: 1px solid #f0d28a; border-radius: 6px; padding: 5px 8px;
+            font-size: 12px; }
 #note { color: #656d76; font-size: 11px; }
 QPlainTextEdit, QLineEdit, QSpinBox {
     background: #f2f3f5; border: 1px solid #e3e5e8; border-radius: 6px;
     padding: 4px 6px; color: #1f2328; font-size: 13px; }
-QComboBox { background: #f2f3f5; border: 1px solid #e3e5e8; border-radius: 6px; padding: 4px 8px;
+QComboBox { background: white; border: 1px solid #c9cdd3; border-radius: 6px; padding: 4px 28px 4px 8px;
             color: #1f2328; font-size: 13px; }
+QComboBox:hover { border: 1px solid #8c959f; }
 QComboBox:focus, QComboBox:on { border: 1px solid #0f6cbd; background: white; }
-QComboBox::drop-down { border: none; width: 22px; }
+QComboBox:disabled { color: #9aa1a9; background: #f7f7f8; border-color: #e3e5e8; }
+QComboBox::drop-down { border: none; width: 26px; }
 QComboBox QAbstractItemView { background: white; color: #1f2328; border: 1px solid #d8dbe0;
             selection-background-color: #e5f1fb; selection-color: #1f2328; outline: 0; }
 QPlainTextEdit:focus, QLineEdit:focus, QSpinBox:focus { border: 1px solid #0f6cbd; background: white; }
@@ -48,6 +53,19 @@ QPushButton#primary:disabled { background: #a9c9e8; border-color: #a9c9e8; color
 QPushButton#close { border: none; background: transparent; padding: 2px 8px; color: #656d76; }
 QPushButton#close:hover { background: #e8eaed; }
 """
+
+
+class DropDown(QComboBox):
+    """A combo box that shows its arrow: the style sheet above hides Qt's own one."""
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor("#424a53" if self.isEnabled() else "#b4b9bf"), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        x, y = self.width() - 15, self.height() / 2
+        p.drawPolyline([QPointF(x - 4.5, y - 2), QPointF(x, y + 2.5), QPointF(x + 4.5, y - 2)])
+        p.end()
 
 
 def make_app_icon() -> QIcon:

@@ -111,7 +111,7 @@ class CreateEventsTest {
     @Test
     fun createsTheEventAsEdited() {
         capture("2099-11-20 下午三點開會").use {
-            waitFor("行事曆：", substring = true)
+            waitFor("me@example.com")
             screen.onNode(hasSetTextAction() and hasText("開會")).performTextReplacement("週會")
             screen.waitForIdle()
             screen.waitUntil(5_000) { runCatching { screen.onNodeWithText("建立").assertIsEnabled() }.isSuccess }
@@ -135,7 +135,7 @@ class CreateEventsTest {
     @Test
     fun renewsAnExpiredToken() {
         capture("2099-11-20\n0900 部門會議\n1030 客戶簡報").use {
-            waitFor("行事曆：", substring = true)
+            waitFor("me@example.com")
             access.token = "expired"
             click("建立 2 個活動")
             waitFor("已加入 2 個活動")
@@ -158,7 +158,7 @@ class CreateEventsTest {
     fun afterAFailureOnlyTheRestIsSent() {
         server["fail_titles"]!!.callAttr("add", "客戶簡報")
         capture("2099-11-20\n0900 部門會議\n1030 客戶簡報\n1300 專案討論").use { activity ->
-            waitFor("行事曆：", substring = true)
+            waitFor("me@example.com")
             click("建立 3 個活動")
             waitFor("建立剩下的 1 個")
             assertEquals(listOf("部門會議", "專案討論"), titles())
@@ -174,15 +174,14 @@ class CreateEventsTest {
     @Test
     fun usesAndRemembersTheChosenCalendar() {
         capture("2099-11-20 下午三點開會").use {
-            waitFor("行事曆：me@example.com")
-            click("行事曆：me@example.com")
-            screen.onNodeWithText("Work").performClick()
-            waitFor("行事曆：Work")
+            waitFor("me@example.com")
+            pick("要加入的行事曆", "Work")
+            waitFor("Work")
             click("建立")
             waitFor("已加入 1 個活動")
             assertTrue(server["requests"].toString().contains("/calendars/work@group.calendar.google.com/events"))
         }
-        capture("2099-11-21 下午三點開會").use { waitFor("行事曆：Work") }
+        capture("2099-11-21 下午三點開會").use { waitFor("Work") }
     }
 
     private fun created(title: String): String = server["events"]!!.callAttr("values").let { values ->
@@ -192,7 +191,7 @@ class CreateEventsTest {
     @Test
     fun removesOneAndCopiesGuestsAndColorToTheOthers() {
         capture("2099-11-20\n0900 部門會議\n1030 客戶簡報\n1300 專案討論").use {
-            waitFor("行事曆：", substring = true)
+            waitFor("me@example.com")
             screen.onAllNodesWithText("編輯")[1].performScrollTo().performClick()
             click("移除")
             waitFor("建立 2 個活動")
@@ -204,7 +203,9 @@ class CreateEventsTest {
             click("來賓與顏色套用到其他活動")
             waitFor("需要補充或確認")                                   // the copied guests
             screen.onNodeWithText("建立 2 個活動").assertIsNotEnabled()
+            screen.waitForIdle()
             screen.onAllNodesWithText("編輯")[0].performScrollTo().performClick()
+            waitFor("我已確認標示「請確認」的欄位")
             click("我已確認標示「請確認」的欄位")
             screen.waitUntil(5_000) { runCatching { screen.onNodeWithText("建立 2 個活動").assertIsEnabled() }.isSuccess }
             click("建立 2 個活動")
@@ -220,7 +221,7 @@ class CreateEventsTest {
     @Test
     fun theLastOneLeftCanStillBeEdited() {
         capture("2099-11-20\n0900 部門會議\n1030 客戶簡報").use {
-            waitFor("行事曆：", substring = true)
+            waitFor("me@example.com")
             screen.onAllNodesWithText("編輯")[0].performScrollTo().performClick()
             click("移除")
             screen.onNode(hasSetTextAction() and hasText("客戶簡報")).performTextReplacement("簡報")
@@ -242,11 +243,48 @@ class CreateEventsTest {
             pick("時區", "Asia/Tokyo")
         }
         capture("2099-11-20 下午三點開會").use {
-            waitFor("行事曆：", substring = true)
+            waitFor("me@example.com")
             click("建立")
             waitFor("已加入 1 個活動")
             val event = created("開會")
             for (part in listOf("T16:30:00", "'minutes': 1440", "'colorId': '10'", "Asia/Tokyo")) assertTrue(event, part in event)
+        }
+    }
+
+    @Test
+    fun createsAnEventOverSeveralDays() {
+        capture("2099-12-20 至 2099-12-22 員工旅遊").use {
+            waitFor("me@example.com")
+            screen.onNodeWithText("2099/12/22（週二）").assertExists()          // the end date field
+            click("建立")
+            waitFor("已加入 1 個活動")
+            val event = created("員工旅遊")
+            assertTrue(event, "'start': {'date': '2099-12-20'}" in event && "'end': {'date': '2099-12-23'}" in event)
+        }
+    }
+
+    @Test
+    fun pointsOutEventsAtTheSameTime() {
+        server.callAttr(
+            "add_existing", "team@group.calendar.google.com", "團隊週會",
+            "2099-11-20T09:30:00+08:00", "2099-11-20T10:30:00+08:00",
+        )
+        capture("2099-11-20\n0900 部門會議\n1030 客戶簡報").use {
+            waitFor("「團隊週會」（Team，11/20 09:30–10:30）")
+            assertEquals(1, screen.onAllNodesWithText("⚠ 同一時段已有活動").fetchSemanticsNodes().size)
+            click("建立 2 個活動")                      // only a warning: the events are still created
+            waitFor("已加入 2 個活動")
+        }
+    }
+
+    @Test
+    fun offersTheMapOnlyWhenThereIsAPlace() {
+        capture("2099-11-20 下午三點在台北101開會").use {
+            waitFor("台北101")
+            assertEquals(1, screen.onAllNodesWithText("地圖").fetchSemanticsNodes().size)
+            screen.onNodeWithText("台北101").performTextReplacement("")
+            screen.waitForIdle()
+            assertEquals(0, screen.onAllNodesWithText("地圖").fetchSemanticsNodes().size)
         }
     }
 

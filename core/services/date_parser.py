@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from core.services.text_preprocessor import zh_to_int
+from core.services.text_preprocessor import mask_spans, zh_to_int
 
 log = logging.getLogger(__name__)
 
@@ -421,8 +421,8 @@ _RULES: list[_Rule] = [
     _Rule("zh_month_pos", _c(r"(?:(?P<m>下下個月|下個月|下月|這個月|本月|這月|上個月)|(?P<mo>@NUM@)月|(?<![個每])月)(?P<pos>初|中|底|末)(?P<before>前|之前|以前|止|截止)?"), _r_zh_month_pos),
     _Rule("zh_absolute", _c(r"""(?:(?P<y>\d{4})\s*年\s*)?(?P<mo>@NUM@)\s*月\s*
                               (?P<d>\d{1,2}\s*[日號]?|[零〇一二兩三四五六七八九十]{1,3}\s*[日號])(?![\d點時:])"""), _r_zh_absolute),
-    _Rule("numeric_ymd", _c(r"(?<![\d/.:\-])(?P<y>\d{4})(?:\s?/\s?|[.\-])(?P<m>\d{1,2})(?:\s?/\s?|[.\-])(?P<d>\d{1,2})(?![\d/:])"), _r_numeric_ymd),
-    _Rule("numeric_md", _c(r"(?<![\d/.:\-])(?P<a>\d{1,2})\s?/\s?(?P<b>\d{1,2})(?:\s?/\s?(?P<y>\d{4}|\d{2}))?(?![\d/:])"), _r_numeric_md),
+    _Rule("numeric_ymd", _c(r"(?<![\d/.\-])(?<!\d:)(?P<y>\d{4})(?:\s?/\s?|[.\-])(?P<m>\d{1,2})(?:\s?/\s?|[.\-])(?P<d>\d{1,2})(?![\d/:])"), _r_numeric_ymd),
+    _Rule("numeric_md", _c(r"(?<![\d/.\-])(?<!\d:)(?P<a>\d{1,2})\s?/\s?(?P<b>\d{1,2})(?:\s?/\s?(?P<y>\d{4}|\d{2}))?(?![\d/:])"), _r_numeric_md),
     _Rule("paren_weekday_zh", _c(r"(?<=[\d日號]) ?[(\[]\s*(?:週|星期|禮拜)?\s*(?P<wd>[%s])\s*[)\]]" % _ZH_WD), _r_paren_weekday),
     _Rule("paren_weekday_en", re.compile(r"(?<=\d) ?[(\[]\s*(?P<wd>mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?\s*[)\]]", re.I), _r_paren_weekday),
     _Rule("en_relative", re.compile(r"\b(?:the\s+day\s+after\s+tomorrow|day\s+after\s+tomorrow|tomorrow|today|tonight|yesterday)\b", re.I), _r_en_relative),
@@ -448,6 +448,71 @@ class DateMatch:
     period_hint: Optional[str] = None
     text: str = ""
     all_day_hint: bool = False
+    end_date: Optional[dt.date] = None   # "12/20-12/22", "12月20日至22日": the last day
+    end_text: str = ""
+    separator_at: int = -1               # where "-" / "到" between the two days is; times before it belong to the first
+
+
+# A time may stand between the first day and the separator: "12/20 09:00 到 12/22 17:00".
+_SEPARATOR = r"(?:~|〜|～|–|—|-|至|到)"
+_RANGE_GAP = re.compile(r"^\s*(?P<time>[^~〜～–—\-至到]{0,16}?)\s*(?P<sep>%s|\bto\b|\buntil\b|\bthrough\b)\s*$" % _SEPARATOR, re.I)
+# Right after the first day: "-12/22", "-2027/1/2", "-22", "至22日" (the rules above do not see a date after "-").
+_RANGE_NEXT = re.compile(r"""\s*(?P<sep>%s)\s*(?:(?:(?P<y>\d{4})\s?/\s?)?(?P<mo>\d{1,2})\s?/\s?(?P<md>\d{1,2})
+                             |(?P<d>\d{1,2}|[一二三四五六七八九十]{1,3})\s*[日號]?)(?![\d/.:點時月])""" % _SEPARATOR, re.X)
+_MAX_RANGE_DAYS = 366
+
+
+def _last_day(first: dt.date, year: Optional[int], month: int, day: int) -> Optional[dt.date]:
+    """The last day of a range: in the given year, else in the first day's year or, past December, the next."""
+    try:
+        last = dt.date(year or first.year, month, day)
+        if last < first and year is None and month < first.month:
+            last = dt.date(first.year + 1, month, day)       # "12/30-1/2"
+    except ValueError:
+        return None
+    return last if first < last <= first + dt.timedelta(days=_MAX_RANGE_DAYS) else None
+
+
+def _date_range(text: str, resolved: list, hints: list) -> Optional[tuple]:
+    """Find "first day - last day". Returns (first, second or None, last day, its label, separator index, spans).
+
+    The first day must be a date or a relative day (not "next week"); the last one may also be a weekday ("下週三到週五").
+    """
+    from core.services.time_parser import find_time
+    for i, (r1, _l1, s1) in enumerate(resolved):
+        if r1.rank > 2 or r1.date is None:
+            continue
+        after = s1[1]
+        for _, _, (a, b) in sorted(hints, key=lambda h: h[2]):      # "12/19(六)-12/21": skip the weekday
+            if a >= after and text[after:a].strip() == "":
+                after = b
+                break
+        m = _RANGE_NEXT.match(text, after)
+        if m:
+            if m["mo"]:
+                last = _last_day(r1.date, int(m["y"]) if m["y"] else None, int(m["mo"]), int(m["md"]))
+            else:
+                day = zh_to_int(m["d"])
+                last = _last_day(r1.date, r1.date.year, r1.date.month, day) if day else None
+            if last:
+                second = next((r for r, _, s in resolved if m.start() <= s[0] and s[1] <= m.end()), None)
+                return r1, second, last, m.group(0).strip(" ~〜～–—-至到"), m.start("sep"), [(m.start("sep"), m.end())]
+        if i + 1 < len(resolved):
+            r2, l2, s2 = resolved[i + 1]
+            gap = mask_spans(text[s1[1]:s2[0]], [(a - s1[1], b - s1[1]) for _, _, (a, b) in hints if s1[1] <= a and b <= s2[0]])
+            m = _RANGE_GAP.match(gap)
+            if r2.date is None or r2.rank > 2 or not m or (m["time"].strip() and not find_time(m["time"]).start):
+                continue
+            if r2.weekday_only:                                    # "下週三到週五": the next such weekday
+                last = r1.date + dt.timedelta(days=(r2.date.weekday() - r1.date.weekday()) % 7)
+            elif r2.rank == 0:
+                last = _last_day(r1.date, r2.date.year if re.search(r"\d{4}", l2) else None, r2.date.month, r2.date.day)
+            else:
+                last = r2.date
+            if last and r1.date < last <= r1.date + dt.timedelta(days=_MAX_RANGE_DAYS):
+                sep = s1[1] + m.start("sep")
+                return r1, r2, last, l2, sep, [s2, (sep, s1[1] + m.end("sep"))]
+    return None
 
 
 def find_date(text: str, now: dt.datetime) -> DateMatch:
@@ -483,10 +548,20 @@ def find_date(text: str, now: dt.datetime) -> DateMatch:
     if not resolved:
         return result
 
+    span_range = _date_range(text, resolved, hints)
     # An explicit date beats a relative one, which beats a bare weekday or "next week" alone.
     primary = min(resolved, key=lambda r: (r[0].rank, r[2][0]))
+    if span_range:
+        first, second, result.end_date, result.end_text, result.separator_at, extra = span_range
+        primary = next(r for r in resolved if r[0] is first)
+        resolved = [r for r in resolved if r[0] is not second]
+        # The last day's own weekday ("(一)") belongs to it, not to the first day. Its other doubts (month/day
+        # order, a year that has passed) were settled by the first day.
+        result.spans.extend(extra + [h[2] for h in hints if h[2][0] >= result.separator_at])
+        hints = [h for h in hints if h[2][0] < result.separator_at]
     p_res, p_label, _ = primary
-    result.date, result.text, result.ambiguous = p_res.date, p_label, p_res.ambiguous
+    result.date, result.text = p_res.date, p_label
+    result.ambiguous = result.ambiguous or p_res.ambiguous
     result.all_day_hint = p_res.all_day_hint
     if p_res.warning:
         result.warnings.append(p_res.warning)

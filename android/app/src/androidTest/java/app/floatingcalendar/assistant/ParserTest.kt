@@ -9,12 +9,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 import java.time.LocalTime
 
 @RunWith(AndroidJUnit4::class)
 class ParserTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val core = Core(instrumentation.targetContext)
+
+    @Test
+    fun theMapLinkIsTheOneOfTheSharedCode() = runBlocking {
+        core.parse("明天開會") // starts Python
+        val maps = Python.getInstance().getModule("core.services.maps")
+        for (place in listOf("台北 101", "  Room 302,   Taipei & Co ", "62500")) {
+            assertEquals(maps.callAttr("maps_url", place).toString(), mapsUrl(place))
+        }
+        assertEquals(null, mapsUrl("   "))
+    }
 
     @Test
     fun readsOneEvent() = runBlocking {
@@ -37,6 +48,19 @@ class ParserTest {
         assertEquals(LocalTime.of(20, 0), own.end)
         assertTrue(core.check(later).valid)
         assertTrue("end_time" in core.check(own.withEnd(LocalTime.of(9, 0))).invalidFields)
+    }
+
+    @Test
+    fun anEventOverSeveralDays() = runBlocking {
+        val (draft, check) = core.parse("2099-12-20 09:00 到 2099-12-22 17:00 研習營").single()
+        assertEquals(LocalDate.of(2099, 12, 22) to LocalTime.of(17, 0), draft.endDate to draft.end)
+        assertTrue(check.valid)
+        val untilTomorrow = core.parse("2099-12-20 下午3點 開會").single().first.withEndDate(LocalDate.of(2099, 12, 21))
+        assertEquals(null, untilTomorrow.end)                                    // one hour would end on day one
+        assertTrue("end_time" in core.check(untilTomorrow).invalidFields)
+        assertTrue(core.check(untilTomorrow.withEnd(LocalTime.of(10, 0))).valid)  // 10:00 the next day
+        assertEquals(null, untilTomorrow.withEndDate(LocalDate.of(2099, 12, 20)).endDate)
+        assertTrue("end_date" in core.check(untilTomorrow.copy(endDate = LocalDate.of(2099, 12, 19))).invalidFields)
     }
 
     @Test

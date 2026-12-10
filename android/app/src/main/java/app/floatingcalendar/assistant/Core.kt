@@ -24,6 +24,7 @@ data class Prefs(
     val colorId: String,
     val calendarId: String = "primary",
     val timezones: List<String> = listOf(timezone),
+    val checkConflicts: Boolean = true,
 ) {
     /** Only what differs from [old], so that two open screens do not undo each other's changes. */
     fun changesFrom(old: Prefs): JSONObject = JSONObject().apply {
@@ -32,6 +33,7 @@ data class Prefs(
         if (reminder != old.reminder) put("reminder_minutes", reminder)
         if (colorId != old.colorId) put("default_color_id", colorId)
         if (calendarId != old.calendarId) put("calendar_id", calendarId)
+        if (checkConflicts != old.checkConflicts) put("check_conflicts", checkConflicts)
     }
 
     companion object {
@@ -44,6 +46,7 @@ data class Draft(
     val key: Int,
     val title: String = "",
     val date: LocalDate? = null,
+    val endDate: LocalDate? = null, // the last day of an event over several days; null = the same day
     val start: LocalTime? = null,
     val end: LocalTime? = null,
     val allDay: Boolean = false,
@@ -61,7 +64,13 @@ data class Draft(
     val defaultDuration: Int = Prefs.DEFAULT.duration,
 ) {
     // Editing a field makes it the user's own value: it is no longer a guess or a default (as in the Windows app).
-    fun withDate(value: LocalDate) = copy(date = value, ambiguous = ambiguous - "date")
+    val severalDays get() = date != null && endDate != null && endDate != date
+
+    fun withDate(value: LocalDate) = copy(date = value, ambiguous = ambiguous - "date").followStart()
+
+    /** Null, or the same day as [date], makes it an event within one day. */
+    fun withEndDate(value: LocalDate?) =
+        copy(endDate = value?.takeIf { it != date }, ambiguous = ambiguous - "date").followStart()
 
     fun withStart(value: LocalTime) = copy(start = value, ambiguous = ambiguous - "start_time").followStart()
 
@@ -86,6 +95,8 @@ data class Draft(
     /** The end time follows the start as long as it is only a default. */
     private fun followStart(): Draft {
         if (allDay || start == null || (end != null && "end_time" !in defaulted)) return this
+        // Over several days the default length would end on the first day: the user sets the end.
+        if (severalDays) return copy(end = null, defaulted = defaulted - "end_time")
         val next = start.plusMinutes(defaultDuration.toLong())
         return if (next > start) {
             copy(end = next, defaulted = defaulted + "end_time")
@@ -97,6 +108,7 @@ data class Draft(
     fun toJson(): JSONObject = JSONObject()
         .put("title", title)
         .put("date", date?.toString() ?: JSONObject.NULL)
+        .put("end_date", endDate?.toString() ?: JSONObject.NULL)
         .put("start_time", start?.toString() ?: JSONObject.NULL)
         .put("end_time", end?.toString() ?: JSONObject.NULL)
         .put("is_all_day", allDay)
@@ -113,6 +125,17 @@ data class Draft(
 }
 
 data class GoogleCalendar(val id: String, val name: String, val primary: Boolean)
+
+/** Something already at the same time as a draft: an event in one of the calendars, or another draft ([sameText]). */
+data class Clash(val title: String, val calendar: String, val sameText: Boolean, val allDay: Boolean, val time: String)
+
+/** What overlaps each draft, by key; [unchecked] names the calendars that could not be read. */
+data class Conflicts(
+    val byKey: Map<Int, List<Clash>> = emptyMap(),
+    val unchecked: List<String> = emptyList(),
+    val error: String = "",
+    val needsSignIn: Boolean = false,
+)
 
 data class CalendarList(val calendars: List<GoogleCalendar>, val error: String, val needsSignIn: Boolean)
 
@@ -167,6 +190,26 @@ class Core(context: Context) {
         CalendarList(calendars, o.getString("error"), o.getBoolean("needs_signin"))
     }
 
+    /** Read the user's calendars over the time the drafts take. Nothing is changed in Google. */
+    suspend fun conflicts(token: String, drafts: List<Draft>, prefs: Prefs): Conflicts {
+        val items = JSONArray(drafts.map { JSONObject().put("key", it.key).put("draft", it.toJson()) })
+        return call(Dispatchers.IO, "conflicts", token, items.toString(), prefs.timezone, prefs.duration) { json ->
+            val o = JSONObject(json.toString())
+            val found = o.getJSONObject("conflicts")
+            Conflicts(
+                found.keys().asSequence().associate { key ->
+                    key.toInt() to found.getJSONArray(key).objects().map {
+                        Clash(
+                            it.getString("title"), it.getString("calendar"), it.getBoolean("same_text"),
+                            it.getBoolean("all_day"), it.getString("when"),
+                        )
+                    }
+                },
+                o.strings("unchecked"), o.getString("error"), o.getBoolean("needs_signin"),
+            )
+        }
+    }
+
     /** [onResult] gets each result as soon as it is known, on a background thread. */
     suspend fun createEvents(
         token: String,
@@ -188,6 +231,7 @@ class Core(context: Context) {
         Prefs(
             o.getString("timezone"), o.getInt("default_duration_minutes"), o.getInt("reminder_minutes"),
             o.getString("default_color_id"), o.getString("calendar_id"), o.strings("timezones"),
+            o.getBoolean("check_conflicts"),
         )
     }
 
@@ -201,6 +245,7 @@ class Core(context: Context) {
         key = key,
         title = o.getString("title"),
         date = o.text("date")?.let(LocalDate::parse),
+        endDate = o.text("end_date")?.let(LocalDate::parse),
         start = o.text("start_time")?.let(LocalTime::parse),
         end = o.text("end_time")?.let(LocalTime::parse),
         allDay = o.getBoolean("is_all_day"),

@@ -16,7 +16,7 @@ import config
 from core.models.calendar_event import CalendarEvent
 from core.services.event_validator import ValidationResult
 from ui.event_preview import EventPreview
-from ui.styles import STYLESHEET
+from ui.styles import STYLESHEET, DropDown
 
 
 class AppState(Enum):
@@ -54,6 +54,7 @@ class _Slot:
     message: str = ""
     link: str = ""
     result: Optional[ValidationResult] = None
+    conflicts: list[str] = field(default_factory=list)   # what is already at the same time, as shown
 
     @property
     def done(self) -> bool:
@@ -162,6 +163,7 @@ class FloatingWidget(QWidget):
 
         self.preview = EventPreview()
         self.preview.changed.connect(self._on_preview_changed)
+        self.preview.open_map_requested.connect(self.open_link_requested)
         self.preview.hide()
         self.preview.details.hide()
         self._source_label = QLabel(objectName="note")
@@ -184,12 +186,21 @@ class FloatingWidget(QWidget):
         ack_l.addWidget(self.preview.ack)
         self._ack_box.hide()
         right.addWidget(self._ack_box)
+        self._conflict_label = QLabel(objectName="conflict")
+        self._conflict_label.setWordWrap(True)
+        self._conflict_label.hide()
+        right.addWidget(self._conflict_label)
+        self._unchecked: list[str] = []
 
         google_row = QHBoxLayout()
         self._google_dot = QLabel("●")
         self._google_status = QLabel("Google Calendar: checking…", objectName="sectionLabel")
-        self._calendar_box = QComboBox()
-        self._calendar_box.setMinimumWidth(150)
+        self._calendar_label = QLabel("Add to calendar", objectName="sectionLabel")
+        self._calendar_label.setVisible(False)
+        self._calendar_box = DropDown()
+        self._calendar_box.setMinimumWidth(180)
+        self._calendar_box.setCursor(Qt.PointingHandCursor)
+        self._calendar_box.setToolTip("The Google calendar the events are added to")
         self._calendar_box.setVisible(False)
         self._calendar_box.activated.connect(self._on_calendar_activated)
         self._connect_btn = QPushButton("Connect")
@@ -197,6 +208,7 @@ class FloatingWidget(QWidget):
         self._connect_btn.clicked.connect(self.connect_requested)
         google_row.addWidget(self._google_dot)
         google_row.addWidget(self._google_status, 1)
+        google_row.addWidget(self._calendar_label)
         google_row.addWidget(self._calendar_box)
         google_row.addWidget(self._connect_btn)
         layout.addLayout(google_row)
@@ -338,6 +350,8 @@ class FloatingWidget(QWidget):
         self._loading = False
         self._multi.hide()
         self._source_label.hide()
+        self._unchecked = []
+        self._conflict_label.hide()
 
     def _store_current(self) -> None:
         if not (0 <= self._current < len(self._slots)) or self._loading:
@@ -365,6 +379,7 @@ class FloatingWidget(QWidget):
         self.preview.setEnabled(not self._locked and not slot.done)
         self._remove_btn.setEnabled(not slot.done and not self._locked)
         self._copy_btn.setEnabled(not self._locked)
+        self._show_conflicts()
 
     def _rebuild_list(self) -> None:
         self._loading = True
@@ -389,6 +404,8 @@ class FloatingWidget(QWidget):
     def _label(slot: _Slot) -> str:
         e = slot.event
         date = e.date.strftime("%m/%d") if e.date else "--/--"
+        if e.several_days:
+            date += "–" + e.end_date.strftime("%m/%d")
         if e.is_all_day:
             when = "all day"
         else:
@@ -408,6 +425,8 @@ class FloatingWidget(QWidget):
         else:
             icon = "✓"
         text = f"{icon}  {date}  {when}  {e.title or '(no title)'}"
+        if slot.pending and slot.conflicts:
+            text += "  ⚠ overlap"
         if slot.status == "failed" and slot.message:
             text += f"   — failed: {slot.message}"
         elif slot.status == "skipped":
@@ -531,6 +550,30 @@ class FloatingWidget(QWidget):
         else:
             self.set_state(AppState.READY, "; ".join(warnings) or "review and confirm")
 
+    # -- conflicts ----------------------------------------------------------------------
+    def set_conflicts(self, found: dict[int, list[str]], unchecked: list[str]) -> None:
+        """What is already in the calendars (or in this text) at the same time as each event, already worded."""
+        for slot in self._slots:
+            slot.conflicts = list(found.get(slot.key, []))
+        self._unchecked = list(unchecked)
+        self._refresh_labels()
+        self._show_conflicts()
+
+    def conflicts_of(self, key: int) -> list[str]:
+        return next((s.conflicts for s in self._slots if s.key == key), [])
+
+    def _show_conflicts(self) -> None:
+        slot = self._slots[self._current] if 0 <= self._current < len(self._slots) else None
+        lines = slot.conflicts if slot is not None and slot.pending else []
+        text = ""
+        if lines:
+            shown = lines[:3] + ([f"and {len(lines) - 3} more"] if len(lines) > 3 else [])
+            text = "⚠ At the same time: " + "; ".join(shown)
+        if self._unchecked and slot is not None and slot.pending:
+            text += ("\n" if text else "") + "Could not check: " + ", ".join(self._unchecked)
+        self._conflict_label.setText(text)
+        self._conflict_label.setVisible(bool(text))
+
     def _confirm_text(self) -> str:
         pending = [s for s in self._slots if s.pending]
         if len(self._slots) <= 1:
@@ -569,7 +612,7 @@ class FloatingWidget(QWidget):
         self._google_dot.setStyleSheet(f"color: {color};")
         self._google_status.setText(text)
         self._connect_btn.setVisible(state in ("off", "error"))
-        self._calendar_box.setVisible(state == "ok" and self._calendar_box.count() > 0)
+        self._show_calendar(state == "ok" and self._calendar_box.count() > 0)
 
     def set_calendars(self, calendars, selected_id: str) -> None:
         """calendars: iterable of objects with .id, .name and .primary."""
@@ -582,7 +625,11 @@ class FloatingWidget(QWidget):
             index = next((i for i, c in enumerate(calendars) if c.primary), 0)
         self._calendar_box.setCurrentIndex(max(index, 0))
         self._calendar_box.blockSignals(False)
-        self._calendar_box.setVisible(self._calendar_box.count() > 0)
+        self._show_calendar(self._calendar_box.count() > 0)
+
+    def _show_calendar(self, visible: bool) -> None:
+        self._calendar_label.setVisible(visible)
+        self._calendar_box.setVisible(visible)
 
     def show_creating(self) -> None:
         self._locked = True
