@@ -264,6 +264,20 @@ class CreateEventsTest {
     }
 
     @Test
+    fun pointsOutEventsAtTheSameTime() {
+        server.callAttr(
+            "add_existing", "team@group.calendar.google.com", "團隊週會",
+            "2099-11-20T09:30:00+08:00", "2099-11-20T10:30:00+08:00",
+        )
+        capture("2099-11-20\n0900 部門會議\n1030 客戶簡報").use {
+            waitFor("「團隊週會」（Team，11/20 09:30–10:30）")
+            assertEquals(1, screen.onAllNodesWithText("⚠ 同一時段已有活動").fetchSemanticsNodes().size)
+            click("建立 2 個活動")                      // only a warning: the events are still created
+            waitFor("已加入 2 個活動")
+        }
+    }
+
+    @Test
     fun signsOut() {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("已登入：me@example.com")

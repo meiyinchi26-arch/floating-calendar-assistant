@@ -12,6 +12,8 @@ QLabel { color: #1f2328; font-family: "Segoe UI Variable", "Segoe UI", sans-seri
 #sectionLabel { color: #656d76; font-size: 11px; }
 #statusText { color: #424a53; }
 #hint { color: #9a6700; font-size: 11px; }
+#conflict { color: #9a6700; background: #fff8e6; border: 1px solid #f0d28a; border-radius: 6px; padding: 5px 8px;
+            font-size: 12px; }
 #note { color: #656d76; font-size: 11px; }
 QPlainTextEdit, QLineEdit, QSpinBox {
     background: #f2f3f5; border: 1px solid #e3e5e8; border-radius: 6px;

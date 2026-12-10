@@ -51,6 +51,8 @@ class SettingsDialog(QDialog):
         self.color.setCurrentIndex(max(0, self.color.findData(normalize_color(settings.default_color_id))))
         self.suggest = QCheckBox("Suggest guests from my recent calendar events")
         self.suggest.setChecked(settings.suggest_guests_from_calendar)
+        self.conflicts = QCheckBox("Point out events in my calendars at the same time")
+        self.conflicts.setChecked(settings.check_conflicts)
         self.autostart = QCheckBox("Start with Windows")
         self.autostart.setChecked(start_with_windows)
         self.error = QLabel("")
@@ -64,6 +66,7 @@ class SettingsDialog(QDialog):
         form.addRow("Default reminder", self.reminder)
         form.addRow("Default event color", self.color)
         form.addRow("", self.suggest)
+        form.addRow("", self.conflicts)
         form.addRow("", self.autostart)
         note = QLabel("The default duration is only used when the text gives no end time; "
                       "the preview marks it as a default. Hotkey changes apply immediately.\n"
@@ -97,6 +100,7 @@ class SettingsDialog(QDialog):
         s.reminder_minutes = self.reminder.value()
         s.default_color_id = self.color.currentData() or ""
         s.suggest_guests_from_calendar = self.suggest.isChecked()
+        s.check_conflicts = self.conflicts.isChecked()
         self._result = SettingsResult(s, self.autostart.isChecked())
         self.accept()
 

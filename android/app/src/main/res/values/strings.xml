@@ -71,6 +71,14 @@
     <string name="setting_reminder">預設提醒</string>
     <string name="setting_color">預設顏色</string>
     <string name="setting_timezone">時區</string>
+    <string name="setting_conflicts">提醒行事曆中同一時段的活動</string>
+    <string name="same_time_title">⚠ 同一時段已有活動</string>
+    <string name="clash">「%1$s」（%2$s，%3$s）</string>
+    <string name="clash_same_text">「%1$s」（這段文字中，%2$s）</string>
+    <string name="clash_all_day">%1$s 全天</string>
+    <string name="clash_more">還有 %1$d 個</string>
+    <string name="conflicts_unchecked">無法檢查這些行事曆的時段：%1$s</string>
+    <string name="conflicts_failed">目前無法檢查行事曆中是否有同時段的活動。</string>
     <string name="settings_note">文字裡沒有寫結束時間時，才會用預設長度。變更會用在下一次解析。</string>
     <string name="version">版本 %1$s</string>
     <string name="minutes">%1$d 分鐘</string>

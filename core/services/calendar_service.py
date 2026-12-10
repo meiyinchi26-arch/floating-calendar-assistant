@@ -181,14 +181,14 @@ class CalendarService:
         raise last  # pragma: no cover
 
     # -- public API ---------------------------------------------------------------------
-    def list_calendars(self) -> list[CalendarInfo]:
-        """Calendars the user can add events to, primary first."""
+    def list_calendars(self, min_access_role: str = "writer") -> list[CalendarInfo]:
+        """Calendars the user can add events to (or, with "reader", can see), primary first."""
         try:
             items: list[dict] = []
             token: Optional[str] = None
             while True:
                 resp = self._call(lambda: self._api().calendarList().list(
-                    minAccessRole="writer", pageToken=token, showHidden=False))
+                    minAccessRole=min_access_role, pageToken=token, showHidden=False))
                 items.extend(resp.get("items", []))
                 token = resp.get("nextPageToken")
                 if not token:
@@ -198,9 +198,31 @@ class CalendarService:
         except Exception as exc:  # noqa: BLE001
             raise self._translate(exc) from exc
         calendars = [CalendarInfo(i["id"], i.get("summaryOverride") or i.get("summary") or i["id"],
-                                  bool(i.get("primary"))) for i in items]
+                                  bool(i.get("primary")), i.get("accessRole", "owner") in ("writer", "owner"))
+                     for i in items]
         calendars.sort(key=lambda c: (not c.primary, c.name.lower()))
         return calendars
+
+    def events_between(self, calendar_id: str, start: dt.datetime, end: dt.datetime, fields: str,
+                       max_events: int = 500) -> list[dict]:
+        """Events of one calendar that overlap [start, end), recurring ones as single occurrences. Read-only."""
+        items: list[dict] = []
+        token: Optional[str] = None
+        try:
+            while len(items) < max_events:
+                resp = self._call(lambda: self._api().events().list(
+                    calendarId=calendar_id, singleEvents=True, orderBy="startTime", pageToken=token,
+                    timeMin=start.isoformat(), timeMax=end.isoformat(),
+                    maxResults=min(250, max_events - len(items)), fields=fields))
+                items.extend(resp.get("items", []))
+                token = resp.get("nextPageToken")
+                if not token:
+                    break
+        except CalendarError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise self._translate(exc) from exc
+        return items
 
     def recent_attendees(self, calendar_id: str = "primary", days: int = 180, max_events: int = 500,
                          now: Optional[dt.datetime] = None) -> list[tuple[str, str, int]]:

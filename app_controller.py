@@ -16,7 +16,7 @@ log = logging.getLogger("floating_calendar")
 
 
 def build_controller_class():
-    from PySide6.QtCore import QObject, Qt, Signal, Slot
+    from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QDesktopServices
     from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
@@ -30,7 +30,7 @@ def build_controller_class():
     from desktop.window_manager import WindowManager
     from core.models.calendar_event import CalendarEvent
     from core.models.event_colors import normalize as normalize_color
-    from core.services import event_parser, timeline_parser
+    from core.services import conflicts, event_parser, timeline_parser
     from core.services.calendar_service import (
         CalendarAuthError, CalendarError, CalendarService, build_google_service,
     )
@@ -53,6 +53,7 @@ def build_controller_class():
         _create_progress = Signal(object)             # one BatchResult as soon as it is known
         _create_finished = Signal(object)             # list of BatchResult when the run is over
         _guests_harvested = Signal(object)            # [(email, name, count)] from recent events
+        _conflicts_found = Signal(int, object)        # check id, conflicts.Report (None = could not check)
 
         def __init__(self, app: QApplication, settings: Settings) -> None:
             super().__init__()
@@ -70,11 +71,19 @@ def build_controller_class():
             self._create_total = 0
             self._create_done_count = 0
             self._settings_dialog = None
+            self._conflict_id = 0
+            self._conflicts_checked = None     # what the last check was for: [(key, span)]
+            self._conflict_timer = QTimer(self)
+            self._conflict_timer.setSingleShot(True)
+            self._conflict_timer.setInterval(700)   # wait until the typing stops
+            self._conflict_timer.timeout.connect(self._check_conflicts)
             self.autostart = Autostart()
             icon = make_app_icon()
             self.guest_book = GuestBook(config.app_data_dir() / "guest_book.json")
             self.google = GoogleAuth()
             self.calendar = CalendarService(self._make_google_client)
+            # The conflict check gets a client of its own: the one of self.calendar may be busy in another thread.
+            self.conflict_service = lambda: CalendarService(self._make_google_client)
 
             self.widget = FloatingWidget(icon)
             self.widget.set_default_duration(settings.default_duration_minutes)
@@ -95,6 +104,7 @@ def build_controller_class():
             self._create_progress.connect(self._on_create_progress, Qt.QueuedConnection)
             self._create_finished.connect(self._on_create_finished, Qt.QueuedConnection)
             self._guests_harvested.connect(self._on_guests_harvested, Qt.QueuedConnection)
+            self._conflicts_found.connect(self._on_conflicts_found, Qt.QueuedConnection)
 
             self.hotkeys = HotkeyManager(self)
             self.hotkeys.triggered.connect(self._on_hotkey)
@@ -175,6 +185,9 @@ def build_controller_class():
                         log.exception("Could not restore the previous hotkey")
             self._settings = new
             self.widget.set_default_duration(new.default_duration_minutes)
+            self._conflicts_checked = None
+            if not new.check_conflicts:
+                self.widget.set_conflicts({}, [])
             self.tray.setToolTip(f"{config.APP_NAME} ({new.hotkey})")
             if not new.suggest_guests_from_calendar:
                 self._harvested = True        # do not read events again this run
@@ -218,6 +231,8 @@ def build_controller_class():
             self._busy = False
             self._request_id += 1
             self._nonce = uuid.uuid4().hex
+            self._conflict_id += 1               # drop the answer of a check for the previous text
+            self._conflicts_checked = None
             if result.ok:
                 self.widget.begin_parsing(result.text)
                 self.widget.set_google_status(*self._google_label())
@@ -276,7 +291,49 @@ def build_controller_class():
                 results[key] = result
                 checked.append((key, event, result))
             self.widget.show_validations(results)
+            self._conflict_timer.start()
             return checked
+
+        # -- events already at the same time -----------------------------------------------------------
+        def _check_conflicts(self) -> None:
+            """Look for events at the same time in all calendars (background thread), unless nothing changed."""
+            if not (self._settings.check_conflicts and self._signed_in and self.widget.isVisible()) or self._creating:
+                return
+            from zoneinfo import ZoneInfo
+            try:
+                tz = ZoneInfo(self._settings.timezone)
+            except Exception:  # noqa: BLE001 - a bad time zone is reported elsewhere
+                return
+            items = [(key, event) for key, event, _, _ in self.widget.read_events()]
+            minutes = self._settings.default_duration_minutes
+            wanted = [(key, conflicts.span(event, tz, minutes)) for key, event in items]
+            if wanted == self._conflicts_checked:
+                return
+            self._conflicts_checked = wanted
+            self._conflict_id += 1
+            threading.Thread(target=self._conflict_worker, args=(self._conflict_id, items, self._settings.timezone,
+                                                                 minutes), daemon=True).start()
+
+        def _conflict_worker(self, check_id: int, items, timezone: str, minutes: int) -> None:
+            try:
+                report = conflicts.check(self.conflict_service(), items, timezone, minutes)
+            except Exception as exc:  # noqa: BLE001 - the check is a help; never stop the user because of it
+                log.info("Conflict check failed (%s)", type(exc).__name__)
+                report = None
+            self._conflicts_found.emit(check_id, report)
+
+        @Slot(int, object)
+        def _on_conflicts_found(self, check_id: int, report) -> None:
+            if check_id != self._conflict_id or not self.widget.isVisible() or not self._settings.check_conflicts:
+                return
+            if report is None:
+                self._conflicts_checked = None       # try again after the next change
+                self.widget.set_conflicts({}, ["your calendars (no connection to Google)"])
+                return
+            from zoneinfo import ZoneInfo
+            tz = ZoneInfo(self._settings.timezone)
+            self.widget.set_conflicts({key: [describe_clash(c, tz) for c in found]
+                                       for key, found in report.clashes.items()}, report.unchecked)
 
         # -- Google Calendar ------------------------------------------------------
         def _make_google_client(self):
@@ -330,6 +387,8 @@ def build_controller_class():
             self._show_google_status()
             if error and self.widget.isVisible():
                 self.widget.set_status_detail(AppState.ERROR, error)
+            if signed_in and self.widget.isVisible():
+                self._conflict_timer.start()
             if signed_in and calendars and not self._harvested and self._settings.suggest_guests_from_calendar:
                 self._harvested = True
                 threading.Thread(target=self._harvest_worker, daemon=True).start()
@@ -510,6 +569,16 @@ def build_controller_class():
         @Slot()
         def _on_dismissed(self) -> None:
             self._request_id += 1  # drop any in-flight parse result
+            self._conflict_id += 1
+            self._conflicts_checked = None
             self.windows.restore_previous_focus()
 
     return Controller
+
+
+def describe_clash(clash, tz) -> str:
+    """One line of the conflict notice, e.g. '“Weekly meeting” (Work, 11/20 14:00–15:00)'."""
+    title = f"“{clash.title}”" if clash.title else "(no title)"
+    where = "in this text" if clash.same_text else clash.calendar
+    when = clash.when(tz) + (", all day" if clash.all_day else "")
+    return f"{title} ({where}, {when})"

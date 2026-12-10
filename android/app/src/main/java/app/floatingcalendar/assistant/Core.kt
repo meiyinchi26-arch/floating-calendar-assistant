@@ -24,6 +24,7 @@ data class Prefs(
     val colorId: String,
     val calendarId: String = "primary",
     val timezones: List<String> = listOf(timezone),
+    val checkConflicts: Boolean = true,
 ) {
     /** Only what differs from [old], so that two open screens do not undo each other's changes. */
     fun changesFrom(old: Prefs): JSONObject = JSONObject().apply {
@@ -32,6 +33,7 @@ data class Prefs(
         if (reminder != old.reminder) put("reminder_minutes", reminder)
         if (colorId != old.colorId) put("default_color_id", colorId)
         if (calendarId != old.calendarId) put("calendar_id", calendarId)
+        if (checkConflicts != old.checkConflicts) put("check_conflicts", checkConflicts)
     }
 
     companion object {
@@ -124,6 +126,17 @@ data class Draft(
 
 data class GoogleCalendar(val id: String, val name: String, val primary: Boolean)
 
+/** Something already at the same time as a draft: an event in one of the calendars, or another draft ([sameText]). */
+data class Clash(val title: String, val calendar: String, val sameText: Boolean, val allDay: Boolean, val time: String)
+
+/** What overlaps each draft, by key; [unchecked] names the calendars that could not be read. */
+data class Conflicts(
+    val byKey: Map<Int, List<Clash>> = emptyMap(),
+    val unchecked: List<String> = emptyList(),
+    val error: String = "",
+    val needsSignIn: Boolean = false,
+)
+
 data class CalendarList(val calendars: List<GoogleCalendar>, val error: String, val needsSignIn: Boolean)
 
 /** [status]: created, exists (an earlier attempt had worked), failed or skipped. */
@@ -177,6 +190,26 @@ class Core(context: Context) {
         CalendarList(calendars, o.getString("error"), o.getBoolean("needs_signin"))
     }
 
+    /** Read the user's calendars over the time the drafts take. Nothing is changed in Google. */
+    suspend fun conflicts(token: String, drafts: List<Draft>, prefs: Prefs): Conflicts {
+        val items = JSONArray(drafts.map { JSONObject().put("key", it.key).put("draft", it.toJson()) })
+        return call(Dispatchers.IO, "conflicts", token, items.toString(), prefs.timezone, prefs.duration) { json ->
+            val o = JSONObject(json.toString())
+            val found = o.getJSONObject("conflicts")
+            Conflicts(
+                found.keys().asSequence().associate { key ->
+                    key.toInt() to found.getJSONArray(key).objects().map {
+                        Clash(
+                            it.getString("title"), it.getString("calendar"), it.getBoolean("same_text"),
+                            it.getBoolean("all_day"), it.getString("when"),
+                        )
+                    }
+                },
+                o.strings("unchecked"), o.getString("error"), o.getBoolean("needs_signin"),
+            )
+        }
+    }
+
     /** [onResult] gets each result as soon as it is known, on a background thread. */
     suspend fun createEvents(
         token: String,
@@ -198,6 +231,7 @@ class Core(context: Context) {
         Prefs(
             o.getString("timezone"), o.getInt("default_duration_minutes"), o.getInt("reminder_minutes"),
             o.getString("default_color_id"), o.getString("calendar_id"), o.strings("timezones"),
+            o.getBoolean("check_conflicts"),
         )
     }
 

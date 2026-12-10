@@ -11,10 +11,12 @@ import threading
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable, Optional
+from zoneinfo import ZoneInfo
 
 from core import config
 from core.models.calendar_event import CalendarEvent
 from core.models.event_colors import normalize as normalize_color
+from core.services import conflicts as conflict_check
 from core.services.calendar_service import BatchResult, CalendarAuthError, CalendarError, CalendarService
 from core.services.contact_parser import parse_guest_list
 from core.services.date_parser import now_in_timezone
@@ -75,6 +77,24 @@ def list_calendars(token: str) -> str:
         return _dumps({"calendars": [], "error": str(exc), "needs_signin": isinstance(exc, CalendarAuthError)})
     return _dumps({"calendars": [{"id": c.id, "name": c.name, "primary": c.primary} for c in found],
                    "error": "", "needs_signin": False})
+
+
+def conflicts(token: str, drafts_json: str, timezone: str = config.DEFAULT_TIMEZONE,
+              duration_minutes: int = config.DEFAULT_DURATION_MINUTES) -> str:
+    """What overlaps the drafts (a JSON list of ``{"key": int, "draft": {...}}``), in all the user's calendars.
+
+    Returns ``{"conflicts": {"<key>": [{title, calendar, same_text, all_day, when, start, end}]}, "unchecked": [names],
+    "error": "", "needs_signin": false}``. A draft without a date or time is left out. Nothing is changed in Google.
+    """
+    items = [(entry["key"], _read_draft(entry["draft"])[0]) for entry in json.loads(drafts_json)]
+    tz = ZoneInfo(timezone)
+    try:
+        report = conflict_check.check(CalendarService(lambda: RestClient(token)), items, timezone, duration_minutes)
+    except CalendarError as exc:
+        return _dumps({"conflicts": {}, "unchecked": [], "error": str(exc),
+                       "needs_signin": isinstance(exc, CalendarAuthError)})
+    return _dumps({"conflicts": {str(k): [c.to_dict(tz) for c in v] for k, v in report.clashes.items()},
+                   "unchecked": report.unchecked, "error": "", "needs_signin": False})
 
 
 def _result_dict(r: BatchResult) -> dict:

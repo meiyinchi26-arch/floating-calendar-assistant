@@ -21,6 +21,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -91,6 +92,11 @@ private fun Events(model: EventsViewModel) {
     }
     if (model.items.all { it.done }) return
     CalendarChoice(model)
+    val unchecked = model.conflicts.unchecked
+    when {
+        model.conflicts.error.isNotEmpty() -> Note(stringResource(R.string.conflicts_failed))
+        unchecked.isNotEmpty() -> Note(stringResource(R.string.conflicts_unchecked, unchecked.joinToString("、")))
+    }
     val count = model.remaining.size
     Button(onClick = model::create, Modifier.fillMaxWidth(), enabled = model.canCreate) {
         Text(
@@ -135,6 +141,7 @@ private fun EventCard(item: Item, several: Boolean, model: EventsViewModel) {
                     }
                 }
             }
+            if (item.toCreate) ConflictNote(model.conflicts.byKey[key].orEmpty())
             // The only one left, after removing the others, is always open.
             if ((open || !several) && !item.done) {
                 Fields(item, !model.creating) { model.edit(key, it) }
@@ -155,6 +162,30 @@ private fun EventCard(item: Item, several: Boolean, model: EventsViewModel) {
                 TextButton(onClick = { browser.openUri(result.link) }) { Text(stringResource(R.string.open_in_google)) }
             } else if (result != null && !result.done) {
                 Text(result.error, color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+/** What is already at the same time: a warning only, it never stops the event from being created. */
+@Composable
+private fun ConflictNote(clashes: List<Clash>) {
+    if (clashes.isEmpty()) return
+    val lines = clashes.take(3).map { clash ->
+        val title = clash.title.ifBlank { stringResource(R.string.no_title) }
+        val time = if (clash.allDay) stringResource(R.string.clash_all_day, clash.time) else clash.time
+        if (clash.sameText) stringResource(R.string.clash_same_text, title, time)
+        else stringResource(R.string.clash, title, clash.calendar, time)
+    } + listOfNotNull(clashes.size.takeIf { it > 3 }?.let { stringResource(R.string.clash_more, it - 3) })
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.small) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                stringResource(R.string.same_time_title),
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            lines.forEach {
+                Text(it, color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

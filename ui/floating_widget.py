@@ -54,6 +54,7 @@ class _Slot:
     message: str = ""
     link: str = ""
     result: Optional[ValidationResult] = None
+    conflicts: list[str] = field(default_factory=list)   # what is already at the same time, as shown
 
     @property
     def done(self) -> bool:
@@ -184,6 +185,11 @@ class FloatingWidget(QWidget):
         ack_l.addWidget(self.preview.ack)
         self._ack_box.hide()
         right.addWidget(self._ack_box)
+        self._conflict_label = QLabel(objectName="conflict")
+        self._conflict_label.setWordWrap(True)
+        self._conflict_label.hide()
+        right.addWidget(self._conflict_label)
+        self._unchecked: list[str] = []
 
         google_row = QHBoxLayout()
         self._google_dot = QLabel("●")
@@ -343,6 +349,8 @@ class FloatingWidget(QWidget):
         self._loading = False
         self._multi.hide()
         self._source_label.hide()
+        self._unchecked = []
+        self._conflict_label.hide()
 
     def _store_current(self) -> None:
         if not (0 <= self._current < len(self._slots)) or self._loading:
@@ -370,6 +378,7 @@ class FloatingWidget(QWidget):
         self.preview.setEnabled(not self._locked and not slot.done)
         self._remove_btn.setEnabled(not slot.done and not self._locked)
         self._copy_btn.setEnabled(not self._locked)
+        self._show_conflicts()
 
     def _rebuild_list(self) -> None:
         self._loading = True
@@ -415,6 +424,8 @@ class FloatingWidget(QWidget):
         else:
             icon = "✓"
         text = f"{icon}  {date}  {when}  {e.title or '(no title)'}"
+        if slot.pending and slot.conflicts:
+            text += "  ⚠ overlap"
         if slot.status == "failed" and slot.message:
             text += f"   — failed: {slot.message}"
         elif slot.status == "skipped":
@@ -537,6 +548,30 @@ class FloatingWidget(QWidget):
             self.set_state(AppState.READY, f"{len(pending)} events ready to create")
         else:
             self.set_state(AppState.READY, "; ".join(warnings) or "review and confirm")
+
+    # -- conflicts ----------------------------------------------------------------------
+    def set_conflicts(self, found: dict[int, list[str]], unchecked: list[str]) -> None:
+        """What is already in the calendars (or in this text) at the same time as each event, already worded."""
+        for slot in self._slots:
+            slot.conflicts = list(found.get(slot.key, []))
+        self._unchecked = list(unchecked)
+        self._refresh_labels()
+        self._show_conflicts()
+
+    def conflicts_of(self, key: int) -> list[str]:
+        return next((s.conflicts for s in self._slots if s.key == key), [])
+
+    def _show_conflicts(self) -> None:
+        slot = self._slots[self._current] if 0 <= self._current < len(self._slots) else None
+        lines = slot.conflicts if slot is not None and slot.pending else []
+        text = ""
+        if lines:
+            shown = lines[:3] + ([f"and {len(lines) - 3} more"] if len(lines) > 3 else [])
+            text = "⚠ At the same time: " + "; ".join(shown)
+        if self._unchecked and slot is not None and slot.pending:
+            text += ("\n" if text else "") + "Could not check: " + ", ".join(self._unchecked)
+        self._conflict_label.setText(text)
+        self._conflict_label.setVisible(bool(text))
 
     def _confirm_text(self) -> str:
         pending = [s for s in self._slots if s.pending]

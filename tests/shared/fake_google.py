@@ -7,8 +7,17 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-CALENDARS = [{"id": "work@group.calendar.google.com", "summary": "Work"},
-             {"id": "me@example.com", "summary": "me@example.com", "primary": True}]
+CALENDARS = [{"id": "work@group.calendar.google.com", "summary": "Work", "accessRole": "writer"},
+             {"id": "me@example.com", "summary": "me@example.com", "primary": True, "accessRole": "owner"},
+             {"id": "team@group.calendar.google.com", "summary": "Team", "accessRole": "reader"}]
+_ROLES = ["freeBusyReader", "reader", "writer", "owner"]
+
+
+def _moment(value):
+    import datetime as dt
+    if "dateTime" in value:
+        return dt.datetime.fromisoformat(value["dateTime"].replace("Z", "+00:00"))
+    return dt.datetime.combine(dt.date.fromisoformat(value["date"]), dt.time(), dt.timezone(dt.timedelta(hours=8)))
 
 
 class FakeGoogle:
@@ -18,6 +27,8 @@ class FakeGoogle:
         self.requests = []        # (method, path, query)
         self.fail_titles = set()  # answered with 400
         self.drop_answers = 0     # store the event, then close the connection without answering
+        self.existing = {}        # calendar id -> events already in it (events.list answers with them)
+        self.unreadable = set()   # calendar ids whose events.list is refused
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -48,8 +59,20 @@ class FakeGoogle:
                 started = self._start()
                 if started is None:
                     return
+                query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
                 if started[0].endswith("/calendarList"):
-                    return self._answer(200, {"items": CALENDARS})
+                    least = _ROLES.index(query.get("minAccessRole", "freeBusyReader"))
+                    return self._answer(200, {"items": [c for c in CALENDARS if _ROLES.index(c["accessRole"]) >= least]})
+                if started[0].endswith("/events"):
+                    calendar = urllib.parse.unquote(started[0].rsplit("/", 2)[1])
+                    if calendar in outer.unreadable:
+                        return self._error(403, "forbidden")
+                    import datetime as dt
+                    low = dt.datetime.fromisoformat(query["timeMin"])
+                    high = dt.datetime.fromisoformat(query["timeMax"])
+                    found = [e for e in outer.existing.get(calendar, [])
+                             if _moment(e["end"]) > low and _moment(e["start"]) < high]
+                    return self._answer(200, {"items": found})
                 event_id = started[0].rsplit("/", 1)[1]
                 if event_id in outer.events:
                     return self._answer(200, {"id": event_id, "htmlLink": f"https://calendar.example/{event_id}"})
@@ -74,6 +97,11 @@ class FakeGoogle:
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self._server.server_port}/calendar/v3"
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def add_existing(self, calendar, title, start, end):
+        """Put an event in a calendar (start and end as ISO date-times with an offset)."""
+        self.existing.setdefault(calendar, []).append(
+            {"summary": title, "start": {"dateTime": start}, "end": {"dateTime": end}})
 
     def titles(self):
         return [e["summary"] for e in self.events.values()]
