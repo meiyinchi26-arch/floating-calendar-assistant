@@ -230,6 +230,12 @@ def _hhmm_valid(token: str) -> bool:
     return int(token[:2]) <= 23 and int(token[2:]) <= 59
 
 
+def _looks_like_year(token: str) -> bool:
+    """"2026 展昭高雄寵物用品展", "2027 Chosen Festival": a year in a name, not 20:26. Clock times written as HHMM
+    are almost always on the five minutes ("2030 聚餐"), so only 20xx that is not is taken as a year."""
+    return token.startswith("20") and int(token[2:]) % 5 != 0
+
+
 def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = None) -> str:
     """Classify a four-digit token: 'neg' (a code/quantity), 'at' (after 在/於), 'pos', or 'unsure'."""
     line_begin = text.rfind("\n", 0, start) + 1
@@ -240,7 +246,7 @@ def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = N
     if _NEG_BEFORE.search(before) or _NEG_AFTER.match(after_line):
         return "neg"
     if _STRONG_BEFORE.search(before):
-        return "pos"
+        return "strong"
     if _AT_BEFORE.search(before):
         return "at"
     if _POS_AFTER.match(after_line):
@@ -273,8 +279,10 @@ def _scan_hhmm(text: str):
         ctx = _hhmm_context(text, m.start(), m.end("a"), m.end() if b else None)
         valid = _hhmm_valid(a) and (b is None or _hhmm_valid(b))
         label = m.group(0).strip()
-        if ctx == "neg":
-            continue
+        if ctx == "neg" or (b is None and ctx != "strong" and _looks_like_year(a)):
+            continue                                    # a code, a quantity, or a year ("2026 展覽")
+        if ctx == "strong":
+            ctx = "pos"
         if ctx == "at":
             if not valid:
                 continue                                # "在 2460" is a place, not a bad time

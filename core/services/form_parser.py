@@ -20,14 +20,14 @@ from core.models.calendar_event import CalendarEvent
 from core.services import event_parser
 from core.services.text_preprocessor import normalize
 
-_ZH_PREFIX = r"[㐀-鿿]{0,4}?"
+_ZH_PREFIX = r"[\u3400-\u9fff]{0,4}?"
 _KINDS = (
     ("title", re.compile(r"^(?:%s(?:名稱|主題|標題|題目|名字)|(?:event|session|meeting|course|show)?\s*(?:name|title|subject|topic))$" % _ZH_PREFIX, re.I)),
     ("when", re.compile(r"^(?:%s(?:日期|時間|期間|時段)|date|time|dates|date\s*(?:&|and|/)\s*time|when)$" % _ZH_PREFIX, re.I)),
     ("where", re.compile(r"^(?:%s(?:地點|地址|場地|會場|場館)|venue|location|where|address|place)$" % _ZH_PREFIX, re.I)),
 )
 _ONE_LINE = re.compile(r"^(?P<label>[^:：]{1,20}?)\s*[:：]\s*(?P<value>.*)$")
-_ANY_LABEL = re.compile(r"^[㐀-鿿]{2,8}$|^[A-Za-z][A-Za-z ]{1,24}$")
+_ANY_LABEL = re.compile(r"^[\u3400-\u9fff]{2,8}$|^[A-Za-z][A-Za-z ]{1,24}$")
 
 
 @dataclass

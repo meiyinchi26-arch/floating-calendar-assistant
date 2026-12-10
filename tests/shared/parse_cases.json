@@ -1739,7 +1739,7 @@
     "start_time": null,
     "end_time": null,
     "location": null,
-    "description": "",
+    "description": "09:00-17:00",
     "attendees": [],
     "send_invitations": true,
     "is_all_day": true,
@@ -2028,6 +2028,82 @@
      "is_valid": true,
      "errors": [],
      "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "2026 展昭高雄寵物用品展-獨霸場\n\n2026/12/11(五) - 2026/12/14(一)\n10:00AM ~ 6:00PM\n高雄展覽館\n ",
+  "expected": [
+   {
+    "title": "2026 展昭高雄寵物用品展-獨霸場",
+    "date": "2026-12-11",
+    "end_date": "2026-12-14",
+    "start_time": null,
+    "end_time": null,
+    "location": "高雄展覽館",
+    "description": "10:00AM ~ 6:00PM",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.9,
+    "missing_fields": [],
+    "warnings": [
+     "“10:00AM ~ 6:00PM” may mean every day of “2026/12/11” to “2026/12/14”; recurring events are not supported, so one all-day event over these days is created. Set a start and end time if you want them."
+    ],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [
+     "date"
+    ],
+    "validation": {
+     "is_valid": false,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-10T09:00",
+  "text": "LOOK! KEELUNG｜基隆不打羊！17 公尺聖誕樹光影展\n\n收藏\n2026/11/24 (二) ~ 2027/2/28 (日)\n海洋廣場、富狗橋至銀蛇橋沿線田寮河兩岸\n基隆市仁愛區新店里忠一路3-2號\n基隆",
+  "expected": [
+   {
+    "title": "LOOK! KEELUNG｜基隆不打羊！17 公尺聖誕樹光影展",
+    "date": "2026-11-24",
+    "end_date": "2027-02-28",
+    "start_time": null,
+    "end_time": null,
+    "location": "基隆市仁愛區新店里忠一路3-2號",
+    "description": "收藏; 海洋廣場、富狗橋至銀蛇橋沿線田寮河兩岸; 基隆",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": true,
+    "confidence": 0.9,
+    "missing_fields": [],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [
+      "The date is in the past"
+     ],
      "missing": [],
      "invalid_fields": []
     }

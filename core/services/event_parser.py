@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
+from typing import Optional
 
 from core import config
 from core.models.calendar_event import CalendarEvent
@@ -90,9 +92,30 @@ def _times_over_days(work: str, dates: date_parser.DateMatch, times: time_parser
     return time_parser.TimeMatch(spans=times.spans), True
 
 
+_NAME_LIKE = re.compile(r"[A-Za-z㐀-鿿]")
+
+
+def _headline(text: str, normalized: str, work: str) -> Optional[tuple[tuple[int, int], str, str]]:
+    """The first line of a text that goes on below it, when nothing in it was read as a date, time or place:
+    event pages start with the name ("2026 展昭高雄寵物用品展-獨霸場", "LOOK! KEELUNG｜基隆不打羊！…").
+
+    Returns (its span, the line normalized, the line as written), or None.
+    """
+    if "\n" not in normalized:
+        return None
+    end = normalized.index("\n")
+    line = normalized[:end].strip()
+    if work[:end] != normalized[:end] or not 2 <= len(line) <= 80 or not _NAME_LIKE.search(line) \
+            or lexicon.LABEL_RE.match(line):
+        return None
+    written = next((raw.strip() for raw in text.splitlines() if normalize(raw)), line)
+    return (0, end), line, (written if normalize(written) == line else line)
+
+
 def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
     """Extract an event from selected text. ``now`` must be timezone-aware (Asia/Taipei by default)."""
     work = normalize(text[: config.MAX_SELECTION_CHARS])
+    normalized = work
     warnings: list[str] = []
 
     # Links and e-mail addresses are lifted out first so digits/dots inside them are never read as dates/times.
@@ -113,8 +136,12 @@ def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
 
     times = time_parser.find_time(work, dates.period_hint)
     several_days_all_day = False
+    daily_hours = ""
     if dates.end_date and not all_day:
+        found_times = times
         times, several_days_all_day = _times_over_days(work, dates, times, warnings)
+        if several_days_all_day:
+            daily_hours = found_times.text          # kept in the description: "10:00AM ~ 6:00PM"
     work = mask_spans(work, times.spans)
     warnings.extend(times.warnings)
     if dates.all_day_hint and not all_day and not (times.start or times.end):
@@ -123,6 +150,9 @@ def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
         warnings.append("Marked all-day; the time found in the text was ignored.")
 
     location = location_parser.find_location(work)
+    headline = _headline(text[: config.MAX_SELECTION_CHARS], normalized, mask_spans(work, [location.span]) if location.span else work)
+    if not location.location:           # a line that is only a place: "高雄展覽館", "基隆市仁愛區新店里忠一路3-2號"
+        location = location_parser.find_place_line(work, skip=headline[0] if headline else None)
     if location.span:
         work = mask_spans(work, [location.span])
 
@@ -132,6 +162,12 @@ def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
                         "so only a single event will be created.")
 
     title = event_title_parser.extract_title(work)
+    if headline and (not title.reliable or title.title in headline[1]):
+        rest = event_title_parser.extract_title(mask_spans(work, [headline[0]]))
+        title = event_title_parser.TitleResult(event_title_parser.headline_title(headline[2]),
+                                               "; ".join(p for p in (rest.title, rest.description) if p), True)
+    if daily_hours:
+        title.description = "\n".join(p for p in (daily_hours, title.description) if p)
     if title.title and not title.reliable:
         warnings.append("No event keyword found; the title was guessed from the remaining text.")
 

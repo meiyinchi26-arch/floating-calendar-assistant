@@ -48,7 +48,7 @@ PURPOSE_SPLIT_EN_RE = re.compile(
     r"celebrate|work|decide|confirm|check|finish|sign|handle|cover|go\s+over|kick|learn|update|share|"
     r"demo|explain|resolve|negotiate)\b)", re.I)
 LABEL_RE = re.compile(
-    r"(?:(?:會議|視訊|線上)?(?:連結|連接|網址|鏈接)|[㐀-鿿]{0,4}?(?:日期|時間|時段|地點|地址|主題|議題|名稱)|事項|備註|說明|"
+    r"(?:(?:會議|視訊|線上)?(?:連結|連接|網址|鏈接)|[\u3400-\u9fff]{0,4}?(?:日期|時間|時段|地點|地址|主題|議題|名稱)|事項|備註|說明|"
     r"(?:meeting\s+|video\s+)?(?:link|url)|join|date|time|when|where|location|venue|subject|"
     r"topic|agenda|title|what|notes?)\s*[:]", re.I)
 # "…會議時間為" / "…meeting time is" left dangling after the date and time were removed.
