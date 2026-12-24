@@ -76,7 +76,7 @@ def _has_time(piece: str, now: dt.datetime) -> bool:
 
 
 _DIGITAL_TIME_AHEAD = re.compile(r"\s+(?=(?:(?:[01]?\d|2[0-3]):[0-5]\d|(?:[01]\d|2[0-3])[0-5]\d)(?!\d))")
-_RANGE_CONNECTOR_END = re.compile(r"(?:到|至|~|〜|-|–|—|to|until|till|and|from|at)\s*$", re.I)
+_RANGE_CONNECTOR_END = re.compile(r"(?:到|至|~|〜|-|–|—|to|until|till|and|from|at|隔天|隔日|次日|翌日)\s*$", re.I)
 _LETTER = re.compile(r"[A-Za-z\u3400-\u9fff]")
 
 

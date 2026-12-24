@@ -74,7 +74,7 @@ _ZH_SINGLE = _c(r"""
     (?:(?:從|自|於|在|大約|大概|約|抓|預計|預估)\s*)?(?:(?P<p>@PERIOD@)\s*)?(?<![第有\d])(?P<h>@NUM@)\s*""" + _ZH_UNIT % {"s": ""} + r"""(?:\s*(?:左右|前後|上下))?(?![點\d])""")
 _ZH_RANGE = _c(r"""
     (?:(?:從|自|於|在|大約|大概|約|抓|預計|預估)\s*)?(?:(?P<p1>@PERIOD@)\s*)?(?<![第有\d])(?P<h1>@NUM@)\s*""" + _ZH_UNIT_RANGE_T1 % {"s": "1"} + r"""
-    \s*(?:到|至|~|〜|-|–|—)\s*
+    \s*(?:到|至|~|〜|-|–|—)\s*(?:(?:隔天|翌日|隔日|次日)\s*)?
     (?:(?P<p2>@PERIOD@)\s*)?(?P<h2>@NUM@)\s*""" + _ZH_UNIT % {"s": "2"} + r"""(?:\s*(?:左右|前後|上下))?(?![點\d])""")
 _EN_PRE = r"(?:(?<![\w])(?:from|at|around|by|between)\s+|@\s*)?"
 _EN_PERIOD = r"(?:(?P<p>morning|afternoon|evening|night)\s+)?"
@@ -165,6 +165,11 @@ def _clock(hour: int, minute: int) -> Optional[dt.time]:
     return dt.time(hour, minute) if 0 <= hour <= 23 and 0 <= minute <= 59 else None
 
 
+def overnight(start_hour: int, end_hour: int) -> bool:
+    """Treat only evening to early morning as an implicit change of day."""
+    return 18 <= start_hour <= 23 and 0 <= end_hour <= 8
+
+
 def _resolve_pair(t1: _T, t2: _T, default_period: Optional[str], label: str):
     """Resolve a range; returns (start, end|None, ambiguous, warnings) or None."""
     warnings: list[str] = []
@@ -192,6 +197,9 @@ def _resolve_pair(t1: _T, t2: _T, default_period: Optional[str], label: str):
     start_minutes, end_minutes = h1 * 60 + t1.m, h2 * 60 + t2.m
     if end_minutes <= start_minutes:
         end_explicit = bool(t2.ap or t2.period) and not (marked1 and not marked2)
+        if overnight(h1, h2) and (marked2 or t2.zero or t2.h == 0):
+            start = _clock(h1, t1.m)
+            return (start, _clock(h2, t2.m), amb, warnings, False) if start else None
         if inherited_start and h1 >= 12 and (h1 - 12) * 60 + t1.m < end_minutes:
             h1 -= 12
         elif not end_explicit and h2 + 12 < 24 and (h2 + 12) * 60 + t2.m > start_minutes:
@@ -364,7 +372,7 @@ def _handle(kind: str, m: re.Match, default_period: Optional[str]):
         if kind == "hhmm":
             return _clock(t1.h, t1.m), None, amb, warns, t1.h == 0 and t1.m == 0
         t2 = _T(int(m.b[:2]), int(m.b[2:]), exact=True)
-        if (t2.h, t2.m) <= (t1.h, t1.m):
+        if (t2.h, t2.m) <= (t1.h, t1.m) and not overnight(t1.h, t2.h):
             return _clock(t1.h, t1.m), None, True, warns + [
                 f"The end time in “{label}” is not after the start time and was ignored. Please check."], False
         return _clock(t1.h, t1.m), _clock(t2.h, t2.m), amb, warns, False

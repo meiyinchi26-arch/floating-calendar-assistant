@@ -38,6 +38,19 @@ def _actionable(event: CalendarEvent) -> bool:
     return lexicon.has_event_keyword(title) or bool(_TASK.search(title))
 
 
+def _rollover(event: CalendarEvent, minutes: int) -> None:
+    """A late meeting may finish tomorrow, including when its date came from a heading."""
+    if (not event.date or not event.start_time or event.is_all_day or event.end_date
+            or event.date == dt.date.max):
+        return
+    if event.end_time is None and 0 < minutes <= 1440:
+        finish = dt.datetime.combine(event.date, event.start_time) + dt.timedelta(minutes=minutes)
+        if finish.date() != event.date:
+            event.end_date = finish.date()
+            event.end_time = finish.time()
+            event.defaulted_fields.add("end_time")
+
+
 def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
                   warnings: list[str] | None = None) -> list[CalendarEvent]:
     """Read a selection before the controller applies its settings and validates the drafts.
@@ -62,6 +75,7 @@ def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
             at = event.start_time.strftime(" at %H:%M") if event.start_time else ""
             notices.append(f"End marker{at} has no matching start. No event was added for it.")
         elif _actionable(event):
+            _rollover(event, duration_minutes)
             drafts.append(event)
 
     if notices:
