@@ -68,3 +68,28 @@ def test_exact_day_takes_priority_over_week_only(now):
 def test_a_clock_can_anchor_a_month_end_meeting(now):
     event, = parse_capture("月底 10:00 專案會議", now)
     assert (event.date, event.start_time) == (dt.date(2026, 11, 30), dt.time(10))
+
+
+@pytest.mark.parametrize("text,title,note", [
+    ("12/18 設計審查暫定，可能改期", "設計審查", "暫定，可能改期"),
+    ("下週四的課程先暫訂，可能延後", "課程", "暫訂，可能延後"),
+    ("暫定下週五 10:00 研討會", "研討會", "暫定"),
+    ("明天 13:00 設計討論（暫定）", "設計討論", "暫定"),
+    ("明天 09:00 的專案會議暫定，帶筆電", "專案會議", "暫定\n帶筆電"),
+])
+def test_tentative_status_requires_date_confirmation(now, text, title, note):
+    event, = parse_capture(text, now)
+    assert event.title == title and event.description == note
+    assert event.date is not None and event.ambiguous_fields == {"date"}
+    assert not validate(event, now.date()).is_valid
+
+
+def test_tentative_status_does_not_spread_to_other_agenda_items(now):
+    first, second = parse_capture("12/25\n10:00 測試會議暫定\n12:00 午餐", now)
+    assert first.title == "測試會議" and first.ambiguous_fields == {"date"}
+    assert second.title == "午餐" and not second.ambiguous_fields
+
+
+def test_a_discussion_about_delays_is_not_itself_tentative(now):
+    event, = parse_capture("明天 10:15 討論可能延期的影響", now)
+    assert event.title == "討論可能延期的影響" and not event.ambiguous_fields

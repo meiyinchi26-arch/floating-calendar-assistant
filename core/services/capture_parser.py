@@ -22,6 +22,7 @@ _NEGATED = re.compile(
     r"(?:會議|課程|活動|預約|約會|聚餐|例會|講座|面談)(?:已經?|臨時)?(?:取消|暫停|停辦)|"
     r"^(?:no (?:meetings?|appointments?|events?)\b|cancel(?:l)?ed\b)|"
     r"\b(?:meeting|appointment|event)\s+(?:is |was |has been )?cancel(?:l)?ed\b", re.I)
+_TENTATIVE = re.compile(r"^(?:先)?(暫[定訂])(?:於|在)?|[(（]?(?:先)?(暫[定訂])[)）]?$")
 _OPEN_INVITATION = re.compile(r"(?:找|挑|選|擇|約)(?:個?時間|一?天|個?日子|個?空檔)|改天|另約|再約")
 _DEADLINE_TASK = re.compile(r"截止|期限|繳交|交件|交付|交報告|提交|送件|完成|繳費|繳款|寄出|報名|回覆|到期|結案")
 _TASK = re.compile(r"提醒|記得|出門|送件|寄出|繳費|取件|拿|買|接人|搭車|還書|赴約|繳款|搬家|接機|訂位|領取|運動|健身|上班|下班|值班")
@@ -49,6 +50,23 @@ def _actionable(event: CalendarEvent) -> bool:
     if event.date is None or re.search(r"(?:會議紀錄|會議記錄|議事錄).*(?:已|寄出|送達)", title):
         return False
     return lexicon.has_event_keyword(title) or bool(_TASK.search(title))
+
+
+def _tentative_date(event: CalendarEvent) -> None:
+    """A tentative date belongs to this draft only, even under a shared agenda heading."""
+    marker = _TENTATIVE.search(event.title)
+    if not event.date or not marker:
+        return
+    title = (event.title[:marker.start()] + event.title[marker.end():]).strip().removeprefix("的").strip()
+    if not title:
+        return
+    event.title = title
+    status = marker[1] or marker[2]
+    separator = "，" if event.description.startswith("可能") else "\n"
+    event.description = separator.join(filter(None, (status, event.description)))
+    event.ambiguous_fields.add("date")
+    event.warnings.append("This date is tentative. Please confirm it.")
+    event_parser.finalize(event)
 
 
 def _location_choices(event: CalendarEvent) -> None:
@@ -101,6 +119,7 @@ def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
             at = event.start_time.strftime(" at %H:%M") if event.start_time else ""
             notices.append(f"End marker{at} has no matching start. No event was added for it.")
         elif _actionable(event):
+            _tentative_date(event)
             _location_choices(event)
             _rollover(event, duration_minutes)
             drafts.append(event)
