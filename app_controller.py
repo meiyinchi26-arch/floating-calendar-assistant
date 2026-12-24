@@ -461,7 +461,7 @@ def build_controller_class():
             self._notify("Signed in to Google.")
             self._refresh_google()
             if pending and self.widget.isVisible():
-                self._start_create()
+                self._start_create(self._revalidate())     # they may have been edited during the sign-in
             elif self.widget.isVisible():
                 self._revalidate()
 
@@ -493,10 +493,10 @@ def build_controller_class():
                 if not self._google_busy:               # sign-in could not even start
                     self._create_after_signin = False
                 return
-            self._start_create()
+            self._start_create(checked)
 
-        def _start_create(self) -> None:
-            checked = self._revalidate()
+        def _start_create(self, checked) -> None:
+            """Create the events of ``checked``, a result of ``_revalidate()``, if all of them are valid."""
             if not checked or not all(r.is_valid for _, _, r in checked):
                 return
             items = [(key, event) for key, event, _ in checked]

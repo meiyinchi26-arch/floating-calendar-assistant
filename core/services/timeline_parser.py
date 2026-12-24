@@ -40,7 +40,6 @@ class _Item:
     line: int
     text: str
     group: int                         # date block id
-    adjacent_location: bool = False    # location came from the same line
     absorbed: bool = False             # an end marker that was merged into a start
 
 
@@ -58,6 +57,10 @@ def _probe(line: str, now: dt.datetime):
 def _is_item(line: str, now: dt.datetime) -> bool:
     """True when the line starts (after an optional date and bullet) with a time of day."""
     _, work, tm = _probe(line, now)
+    return _leads_with_time(work, tm)
+
+
+def _leads_with_time(work: str, tm: time_parser.TimeMatch) -> bool:
     if tm.start is None or not tm.spans:
         return False
     return bool(_LEADING_JUNK.match(work[:min(s for s, _ in tm.spans)]))
@@ -77,8 +80,11 @@ _RANGE_CONNECTOR_END = re.compile(r"(?:到|至|~|〜|-|–|—|to|until|till|and
 _LETTER = re.compile(r"[A-Za-z\u3400-\u9fff]")
 
 
-def _has_text_besides_time(piece: str, now: dt.datetime) -> bool:
-    dm, work, tm = _probe(piece, now)
+def _is_timed_text(piece: str, now: dt.datetime, time_first: bool = False) -> bool:
+    """True when the piece has a time (with ``time_first``: starts with it) plus some text."""
+    _, work, tm = _probe(piece, now)
+    if tm.start is None or (time_first and not _leads_with_time(work, tm)):
+        return False
     return bool(_LETTER.search(mask_spans(work, tm.spans)))
 
 
@@ -93,8 +99,7 @@ def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
         head, tail = piece[start:m.start()], piece[m.end():]
         if _RANGE_CONNECTOR_END.search(head.rstrip()):
             continue
-        if _has_time(head, now) and _has_text_besides_time(head, now) \
-                and _is_item(tail, now) and _has_text_besides_time(tail.split(None, 1)[0] + " " + (tail.split(None, 1)[1] if len(tail.split(None, 1)) > 1 else ""), now):
+        if _is_timed_text(head, now) and _is_timed_text(tail, now, time_first=True):
             out.append(head)
             start = m.end()
     out.append(piece[start:])
@@ -166,13 +171,15 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     form = form_parser.parse_form(text, now)          # "場次名稱 / 2027 Chosen Festival / 場次日期 / ..."
     if form:
         return form
-    lines = _segment(text, now)
-    item_count = sum(1 for line, _, split in lines if split or _is_item(_BULLET.sub("", line, count=1), now))
-    if item_count < 2:
+    lines = []                                        # (line, without its bullet, blank line before, is an item)
+    for raw_line, blank_before, was_split in _segment(text, now):
+        line = _BULLET.sub("", raw_line, count=1)
+        lines.append((raw_line, line, blank_before, was_split or _is_item(line, now)))
+    if sum(is_item for *_, is_item in lines) < 2:
         return [event_parser.parse_event(text, now)]
 
     items: list[_Item] = []
-    locations: list[tuple[int, int, str, bool, Optional[_Item], bool]] = []   # (line, group, raw, separated, previous item, labeled)
+    locations: list[tuple[int, str, bool, Optional[_Item], bool]] = []   # (group, raw, separated, previous item, labeled)
     notes: list[tuple[int, str]] = []                                   # leftover text lines (line index, text)
     themes: dict[int, list[str]] = {}
     current_date: Optional[dt.date] = None
@@ -181,9 +188,8 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     last_item: Optional[_Item] = None
     last_was_item = False
 
-    for idx, (raw_line, blank_before, was_split) in enumerate(lines):
-        line = _BULLET.sub("", raw_line, count=1)
-        if was_split or _is_item(line, now):
+    for idx, (raw_line, line, blank_before, is_item) in enumerate(lines):
+        if is_item:
             ev = event_parser.parse_event(line, now)
             ev.source_text = raw_line
             if ev.date is None and current_date is not None:
@@ -202,7 +208,7 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
             ev.title = topic if role != "point" and topic else (_FILLER_START.sub("", ev.title) or ev.title)
             if role == "point":
                 topic = ev.title
-            item = _Item(ev, role, topic, idx, raw_line, group, adjacent_location=bool(ev.location))
+            item = _Item(ev, role, topic, idx, raw_line, group)
             items.append(item)
             last_item, last_was_item = item, True
             continue
@@ -219,7 +225,7 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
             continue
         loc = _is_location_line(line)
         if loc:
-            locations.append((idx, group, loc.location, blank_before or not last_was_item,
+            locations.append((group, loc.location, blank_before or not last_was_item,
                               last_item if last_was_item else None, bool(_LABEL_LINE.match(line))))
             last_was_item = False
             continue
@@ -227,7 +233,7 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
         last_was_item = False
 
     events = _pair_boundaries(items)
-    _attach_locations(items, events, locations)
+    _attach_locations(items, locations)
     _attach_notes(items, events, notes, themes)
     for ev in events:
         event_parser.finalize(ev)
@@ -275,9 +281,8 @@ def _close(end: _Item, open_starts: list[_Item]) -> None:
     end.absorbed = True
 
 
-def _attach_locations(items: list[_Item], events: list[CalendarEvent],
-                      locations: list[tuple[int, int, str, bool, Optional[_Item], bool]]) -> None:
-    for line_idx, group, raw, separated, previous, labeled in locations:
+def _attach_locations(items: list[_Item], locations: list[tuple[int, str, bool, Optional[_Item], bool]]) -> None:
+    for group, raw, separated, previous, labeled in locations:
         loc = raw
         if previous is not None and not separated:
             target = previous

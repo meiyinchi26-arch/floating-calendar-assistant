@@ -151,11 +151,17 @@ def test_month_and_day_without_a_year(text, today, expected):
     assert find_date(text, dt.datetime.combine(today, dt.time(9, 30))).date == expected
 
 
+def test_in_zero_days_is_today(monkeypatch, now):
+    from core.services import date_parser
+    monkeypatch.setattr(date_parser, "_dp_parse", lambda *a, **k: None)
+    assert find_date("Meeting in 0 days at 9am", now).date == now.date()
+
+
 def test_dates_are_the_same_without_dateparser(monkeypatch):
     """Android has no dateparser; both apps must read a text the same way."""
     from core.services import date_parser
     texts = ["今天", "明天", "昨天", "today", "tonight", "tomorrow", "yesterday", "day after tomorrow", "next week", "next month",
-             "in 2 days", "in 3 weeks", "in a week", "in two months", "in 1 month", "Dec 5", "5 Dec 2027", "Feb 29", "Jan 31"]
+             "in 0 days", "in 2 days", "in 3 weeks", "in a week", "in two months", "in 1 month", "Dec 5", "5 Dec 2027", "Feb 29", "Jan 31"]
     days = [dt.datetime(2026, 11, 18, 9, 30), dt.datetime(2026, 12, 31, 23, 50), dt.datetime(2027, 1, 31, 0, 5),
             dt.datetime(2028, 2, 29, 12, 0)]
     with_library = [find_date(t, d) for t in texts for d in days]

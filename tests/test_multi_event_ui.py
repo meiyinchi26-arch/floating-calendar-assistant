@@ -247,6 +247,29 @@ def test_flow_creates_every_ticked_event_once(controller, app):
     assert "2 events added" in controller.widget._status.text()
 
 
+def test_flow_confirm_validates_once(controller, app, monkeypatch):
+    capture(controller, app, "2026-11-20\n0900 部門會議\n1300 專案討論")
+    rounds, show = [], controller.widget.show_validations
+    monkeypatch.setattr(controller.widget, "show_validations", lambda results: (rounds.append(results), show(results)))
+    controller._on_confirm()
+    assert len(rounds) == 1
+    assert pump(app, lambda: not controller._creating) and len(controller.api.inserted) == 2
+
+
+@pytest.mark.parametrize("title, created", [("週會", ["週會"]), ("", [])])
+def test_flow_edits_during_the_sign_in_count(controller, app, monkeypatch, title, created):
+    capture(controller, app, "2026-11-20 下午三點開會")
+    controller._signed_in = False
+    monkeypatch.setattr(controller, "_on_connect", lambda: setattr(controller, "_google_busy", True))
+    monkeypatch.setattr(controller, "_refresh_google", lambda: None)
+    controller._on_confirm()
+    assert controller._create_after_signin and not controller.api.inserted
+    controller.widget.preview.title.setText(title)
+    controller._on_signin_done("")
+    assert pump(app, lambda: not controller._creating)
+    assert [body["summary"] for body in controller.api.inserted] == created
+
+
 def test_flow_partial_failure_then_retry_sends_only_the_rest(controller, app):
     capture(controller, app, "2026-11-20\n0900 部門會議\n1030 客戶簡報\n1300 專案討論")
     controller.api.fail_titles = {"客戶簡報"}
