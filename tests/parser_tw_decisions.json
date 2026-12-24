@@ -1,0 +1,134 @@
+{
+  "TW351": [
+    {
+      "title": "開會",
+      "date": "2026-11-19",
+      "start": "15:00",
+      "end": "16:00",
+      "end_date": "2026-11-19",
+      "location": "",
+      "is_all_day": false,
+      "confirm": [
+        "start_time"
+      ],
+      "description": ""
+    }
+  ],
+  "TW352": [
+    {
+      "title": "聚餐",
+      "date": "2026-11-20",
+      "start": "17:00",
+      "end": "18:00",
+      "end_date": "2026-11-20",
+      "location": "",
+      "is_all_day": false,
+      "confirm": [
+        "start_time"
+      ],
+      "description": ""
+    }
+  ],
+  "TW353": [
+    {
+      "title": "面談",
+      "date": "2026-11-25",
+      "start": "14:00",
+      "end": "15:00",
+      "end_date": "2026-11-25",
+      "location": "",
+      "is_all_day": false,
+      "confirm": [
+        "start_time"
+      ],
+      "description": ""
+    }
+  ],
+  "TW354": [
+    {
+      "title": "討論",
+      "date": "2026-11-20",
+      "start": "16:00",
+      "end": "17:00",
+      "end_date": "2026-11-20",
+      "location": "",
+      "is_all_day": false,
+      "confirm": [
+        "start_time"
+      ],
+      "description": ""
+    }
+  ],
+  "TW355": [
+    {
+      "title": "彩排",
+      "date": "2026-12-24",
+      "start": "18:00",
+      "end": "19:00",
+      "end_date": "2026-12-24",
+      "location": "",
+      "is_all_day": false,
+      "confirm": [
+        "start_time"
+      ],
+      "description": ""
+    }
+  ],
+  "TW356": [],
+  "TW357": [],
+  "TW358": [],
+  "TW359": [],
+  "TW360": [],
+  "TW361": [],
+  "TW362": [],
+  "TW363": [],
+  "TW364": [],
+  "TW365": [],
+  "TW366": [
+    {
+      "title": "開會",
+      "date": null,
+      "start": "09:00",
+      "end": "10:00",
+      "end_date": null,
+      "location": "",
+      "is_all_day": false,
+      "confirm": [
+        "date"
+      ],
+      "description": "候選日期：明天或後天（2026-11-19、2026-11-20）"
+    }
+  ],
+  "TW367": [],
+  "TW368": [
+    {
+      "title": "面談",
+      "date": null,
+      "start": null,
+      "end": null,
+      "end_date": null,
+      "location": "",
+      "is_all_day": false,
+      "confirm": [
+        "start_time"
+      ],
+      "description": "候選時間：兩點或四點"
+    }
+  ],
+  "TW369": [],
+  "TW370": [
+    {
+      "title": "討論",
+      "date": "2026-11-23",
+      "start": null,
+      "end": null,
+      "end_date": "2026-11-23",
+      "location": "",
+      "is_all_day": false,
+      "confirm": [
+        "date"
+      ],
+      "description": "暫定，可能延期"
+    }
+  ]
+}
