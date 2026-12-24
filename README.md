@@ -1,4 +1,8 @@
-# Floating Calendar Assistant
+<img src="docs/assets/calendot.png" width="88" alt="Calendot">
+
+# Calendot
+
+Formerly Floating Calendar Assistant. The program files, the download names and this repository keep the old name.
 
 Select text in any Windows app, press **Ctrl+Shift+Space**, check the event the app found, and add it to Google Calendar.
 Parsing runs fully offline on your computer (Traditional Chinese and English); no AI service is used.

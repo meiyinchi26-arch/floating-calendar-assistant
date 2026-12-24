@@ -5,7 +5,10 @@ the app the downloaded file. Nothing is billed: the Calendar API is free.
 
 ## 1. Create a Google Cloud project
 1. Open <https://console.cloud.google.com/> and sign in with the Google account whose calendar you will use.
-2. Top bar, project picker, **New project**. Name it `Floating Calendar Assistant`, then **Create** and select it.
+2. Top bar, project picker, **New project**. Name it `Calendot` (any name works), then **Create** and select it.
+
+Set up before the app was renamed from Floating Calendar Assistant? Nothing needs to change: your project, its clients and
+`credentials.json` keep working. Google's sign-in page shows the name entered in *your* project, so it may still be the old one.
 
 ## 2. Enable the Google Calendar API
 1. Menu, **APIs & Services**, **Library**.
@@ -14,7 +17,7 @@ the app the downloaded file. Nothing is billed: the Calendar API is free.
 ## 3. Configure the OAuth consent screen (Google Auth Platform)
 The console is now called **Google Auth Platform**; the pages are in the left sidebar
 (Chinese UI names in brackets).
-1. **Branding** (品牌): app name `Floating Calendar Assistant`, your own e-mail as support e-mail and developer
+1. **Branding** (品牌): app name `Calendot`, your own e-mail as support e-mail and developer
    contact, then **Save**. Homepage and privacy-policy links are only needed if you publish (step 6).
 2. **Audience** (目標對象): user type **External** (外部). Choose **Internal** (內部) only if you use a Google
    Workspace organisation and everyone who signs in belongs to it; then step 6 is not needed.
@@ -32,7 +35,7 @@ The console is now called **Google Auth Platform**; the pages are in the left si
 
 ## 4. Create the desktop credentials
 1. **APIs & Services**, **Credentials**, **Create credentials**, **OAuth client ID**.
-2. Application type: **Desktop app** / 電腦版應用程式 (not "Web application" / 網頁應用程式). Name: `Floating Calendar Desktop`.
+2. Application type: **Desktop app** / 電腦版應用程式 (not "Web application" / 網頁應用程式). Name: `Calendot Desktop`.
 3. **Create**, then **Download JSON**.
 
 ## 5. Give the file to the app

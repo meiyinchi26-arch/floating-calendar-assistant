@@ -1,9 +1,9 @@
-# Privacy policy - Floating Calendar Assistant
+# Privacy policy - Calendot
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-25_
 
 ## What the app does
-Floating Calendar Assistant is a desktop application that runs on your Windows computer. When you press the hotkey it reads
+Calendot (formerly Floating Calendar Assistant) is a desktop application that runs on your Windows computer. When you press the hotkey it reads
 the text you selected, finds a possible calendar event in it, and, after you confirm, creates that event in your Google Calendar or,
 if you choose so, moves an event that is already there.
 
@@ -17,7 +17,7 @@ The Android app does the same on your phone with text you select, share or paste
     when you choose that;
   - `calendar.calendarlist.readonly` - to list your calendars so you can choose where an event is added.
 - **What it reads in your calendars**: titles, times, number of guests, and whether you organize or take part in an event, to
-  point out events at the same time and (Windows only) events with a similar name; each can be switched off in the settings;
+  point out events at the same time and events with a similar name; each can be switched off in the settings;
   and the guests of recent events, to suggest addresses (Windows; can be switched off in Settings). What is read is used on
   your device only and is not sent anywhere else.
 - **What it changes**: only an event you chose to move, only after you press the button, and only its time and (if one is
@@ -33,8 +33,11 @@ Everything is stored locally on your computer: settings, the guest suggestion li
 - It receives only the text you send to it: with "加入行事曆" in the text selection menu, with Share, or with the Paste button.
   The text is parsed on the phone and is not uploaded; only events you confirm are sent to Google.
 - It uses the same two Google permissions. Sign-in and tokens are handled by Google Play services on the phone.
-- It reads the times and titles of your events to point out those at the same time. It does not move or change existing events.
-- It stores only its settings: default length, reminder, color, time zone and the calendar you chose last. It does not keep guest addresses.
+- It reads your events to point out those at the same time and those with a similar name. As on Windows, it changes an existing
+  event only if you choose to move it and press the button, and then only its time and (if one is filled in) its location.
+  If that event has guests, you choose whether Google e-mails them about the change.
+- It stores only its settings: default length, reminder, color, time zone, the calendar you chose last, and whether to look for
+  events at the same time or with a similar name. It does not keep guest addresses.
 - You can sign out on the app's main screen; uninstalling the app removes its data.
 
 ## Sharing

@@ -9,7 +9,9 @@ from core.config import (  # noqa: F401 - re-exported, so desktop code needs onl
     MAX_EVENTS_PER_CAPTURE, MAX_SELECTION_CHARS,
 )
 
-APP_NAME = "Floating Calendar Assistant"
+APP_NAME = "Calendot"
+# The name before Calendot, kept on purpose: the data folder, the saved Google sign-in, "Start with Windows" and the
+# single-instance lock of existing installations are all found by it.
 APP_ID = "FloatingCalendarAssistant"
 DEFAULT_HOTKEY = "Ctrl+Shift+Space"
 CLIENT_SECRET_FILENAME = "credentials.json"   # the OAuth desktop client file, placed in app_data_dir()

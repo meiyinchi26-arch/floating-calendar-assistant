@@ -1,4 +1,6 @@
-# Using Floating Calendar Assistant
+# Using Calendot
+
+Calendot was called Floating Calendar Assistant before.
 
 1. **Select text** in any program (browser, Word, Outlook, PDF reader, LINE...).
 2. Press **Ctrl+Shift+Space** (change it in Settings). A small window appears next to your work.

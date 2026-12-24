@@ -1,4 +1,4 @@
-"""Floating Calendar Assistant - entry point (capture, local parsing, Google Calendar creation)."""
+"""Calendot - entry point (capture, local parsing, Google Calendar creation)."""
 from __future__ import annotations
 
 import ctypes
@@ -61,7 +61,7 @@ def run() -> int:
 
 def main() -> int:
     if sys.platform != "win32":
-        print("Floating Calendar Assistant runs on Windows only.")
+        print(f"{config.APP_NAME} runs on Windows only.")
         return 1
     setup_logging()
     lock = acquire_single_instance_lock()

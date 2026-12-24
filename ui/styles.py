@@ -1,8 +1,10 @@
 """Windows 11-inspired styling."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen
 from PySide6.QtWidgets import QComboBox
 
 STYLESHEET = """
@@ -73,23 +75,8 @@ class DropDown(QComboBox):
 
 
 def make_app_icon() -> QIcon:
-    """Draw a simple calendar icon (used until assets/icon.ico is supplied)."""
-    pix = QPixmap(64, 64)
-    pix.fill(Qt.transparent)
-    p = QPainter(pix)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor("#ffffff"))
-    p.drawRoundedRect(QRectF(6, 10, 52, 48), 8, 8)
-    p.setBrush(QColor("#0f6cbd"))
-    p.drawRoundedRect(QRectF(6, 10, 52, 16), 8, 8)
-    p.drawRect(QRectF(6, 18, 52, 8))
-    p.setBrush(QColor("#9aa1a9"))
-    for col in range(3):
-        for row in range(2):
-            p.drawRoundedRect(QRectF(14 + col * 13, 33 + row * 11, 8, 7), 2, 2)
-    p.end()
-    return QIcon(pix)
+    """The Calendot icon in all its sizes: the same file as the icon of the .exe (the spec bundles it)."""
+    return QIcon(str(Path(__file__).resolve().parents[1] / "packaging" / "icon.ico"))
 
 
 def color_icon(hex_color: str):

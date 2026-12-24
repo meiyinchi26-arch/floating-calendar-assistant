@@ -1,4 +1,6 @@
-# Android app
+<img src="../docs/assets/calendot.png" width="88" alt="Calendot">
+
+# Calendot for Android
 
 Kotlin + Jetpack Compose on top of the shared Python code in `../core`, which [Chaquopy](https://chaquo.com/chaquopy/) runs
 inside the app. It reads the text, lets you edit and confirm the events, and adds them to Google Calendar.

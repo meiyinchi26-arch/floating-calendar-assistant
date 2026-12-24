@@ -1,6 +1,8 @@
-# Floating Calendar Assistant
+<img src="assets/calendot.png" width="88" alt="Calendot">
 
-A small Windows tool that turns selected text into Google Calendar events.
+# Calendot
+
+Calendot (formerly Floating Calendar Assistant) is a small Windows tool that turns selected text into Google Calendar events.
 
 1. Select text in any app (a message, an email, a document).
 2. Press **Ctrl+Shift+Space**.
