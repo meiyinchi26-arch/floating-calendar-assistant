@@ -106,6 +106,42 @@ def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
     return out
 
 
+_COLUMN_SEPARATOR = re.compile(r"[|｜]|\t+")
+_COLUMN_NAMES = {
+    "time": {"時間", "時段", "起訖時間", "time", "time slot"},
+    "title": {"議程", "議題", "活動", "主題", "內容", "場次", "agenda", "topic", "session", "title"},
+    "location": {"地點", "會場", "教室", "場地", "location", "room", "venue"},
+}
+
+
+def _agenda_lines(text: str):
+    """Turn explicitly headed PDF tables into ordinary timed lines, respecting column order."""
+    columns = {}
+    for raw in text.splitlines():
+        if not _COLUMN_SEPARATOR.search(raw):
+            yield raw
+            continue
+        cells = [normalize(cell) for cell in _COLUMN_SEPARATOR.split(raw.strip().strip("|｜"))]
+        header = {kind: i for i, cell in enumerate(cells)
+                  for kind, names in _COLUMN_NAMES.items() if cell.lower() in names}
+        if "time" in header and "title" in header:
+            columns = header
+            continue
+        if not columns or max(columns.values()) >= len(cells):
+            yield raw
+            continue
+        time, title = cells[columns["time"]], cells[columns["title"]]
+        if not title or time_parser.find_time(time + " " + title).start is None:
+            yield raw
+            continue
+        place = cells[columns["location"]] if "location" in columns else ""
+        known = set(columns.values())
+        notes = [c for i, c in enumerate(cells) if i not in known and c]
+        yield f"{time} {title}" + (f", 地點: {place}" if place else "")
+        if notes:
+            yield "備註: " + " / ".join(notes)
+
+
 def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
     """Return [(line, blank_line_before, was_split)], splitting a line at delimiters only between two timed pieces.
 
@@ -113,7 +149,7 @@ def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
     """
     out: list[tuple[str, bool, bool]] = []
     blank = False
-    for raw in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+    for raw in text.splitlines():
         line = normalize(raw.replace("`", ""))   # markdown backticks copied from a chat or document are not text
         # per line: normalize() would merge blank lines, which carry meaning here
         if not line:
@@ -191,6 +227,8 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     form = form_parser.parse_form(text, now)          # "場次名稱 / 2027 Chosen Festival / 場次日期 / ..."
     if form:
         return form
+    if _COLUMN_SEPARATOR.search(text):
+        text = "\n".join(_agenda_lines(text))
     lines = []                                        # (line, without its bullet, blank line before, is an item)
     for raw_line, blank_before, was_split in _segment(text, now):
         line = _BULLET.sub("", raw_line, count=1)
