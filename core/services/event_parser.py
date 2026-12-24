@@ -161,8 +161,9 @@ def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
         warnings.append(f"“{recurring.group(0)}” looks recurring; recurring events are not supported, "
                         "so only a single event will be created.")
 
-    title = event_title_parser.extract_title(work)
-    if headline and (not title.reliable or title.title in headline[1]):
+    bracketed = event_title_parser.extract_bracket_title(work)
+    title = bracketed or event_title_parser.extract_title(work)
+    if headline and not bracketed and (not title.reliable or title.title in headline[1]):
         rest = event_title_parser.extract_title(mask_spans(work, [headline[0]]))
         title = event_title_parser.TitleResult(event_title_parser.headline_title(headline[2]),
                                                "; ".join(p for p in (rest.title, rest.description) if p), True)

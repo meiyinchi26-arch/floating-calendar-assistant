@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Optional
 
 from core.services import lexicon
 from core.services.text_preprocessor import tidy
@@ -85,6 +86,39 @@ def _meaningful(s: str) -> bool:
         return False
     words = re.findall(r"[A-Za-z']+", s)
     return not (words and not _HAS_CJK.search(s) and all(w.lower() in lexicon.STOPWORDS_EN for w in words))
+
+
+# "【管理會議通知】會議日期:…": the name of a notice stands in brackets at the start of a line.
+_BRACKETED = re.compile(r"^[ \t]*[【〔〖\[](?P<name>[^【】〔〕〖〗\[\]\n]+)[】〕〗\]](?P<rest>[^\n]*)", re.M)
+_NOTICE_WORD = re.compile(r"(?:通知[單書]?|公告|通告|邀請函?|提醒)$")
+
+
+def _is_only_a_keyword(s: str) -> bool:
+    return s in lexicon.EVENT_KEYWORDS_ZH or bool(lexicon.EN_KEYWORD_RE.fullmatch(s))
+
+
+def extract_bracket_title(remaining: str) -> Optional[TitleResult]:
+    """The event named in brackets, without the brackets and "通知"; everything else goes to the description.
+
+    None when the brackets do not name the event: a tag ("【重要】明天開會") or part of a longer name
+    ("【高雄講座】AI 時代的投資理財"). A bare "【會議通知】" is the title only if the text has no better one.
+    """
+    m = _BRACKETED.search(remaining)
+    if not m:
+        return None
+    written = clean_clause(m["name"])
+    name = clean_clause(_NOTICE_WORD.sub("", written))
+    if name.endswith("開會") and lexicon.has_event_keyword(name[:-2]):       # "管理會議開會通知"
+        name = clean_clause(name[:-2])
+    if not lexicon.has_event_keyword(name):
+        return None
+    after = m["rest"].lstrip(_EDGE_PUNCT + ",，")
+    if name == written and after and not lexicon.LABEL_RE.match(after):
+        return None
+    rest = extract_title(remaining[:m.start()] + " " * (m.end("name") + 1 - m.start()) + remaining[m.end("name") + 1:])
+    if _is_only_a_keyword(name) and rest.title:
+        return rest if rest.reliable else None
+    return TitleResult(_truncate(_capitalize(name)), "; ".join(p for p in (rest.title, rest.description) if p)[:500], True)
 
 
 def extract_title(remaining: str) -> TitleResult:

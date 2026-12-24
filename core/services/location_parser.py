@@ -156,6 +156,29 @@ def _room_code(text: str) -> Optional[LocationMatch]:
     return None
 
 
+# A department or building with its room number and no "在" or "地點": "交管系62406", "管理學院 62406 教室".
+_UNIT_ROOM = re.compile(
+    r"(?P<unit>[\u3400-\u9fff]{1,10}(?P<kind>系館|系|所|院|館|樓|棟))\s?(?P<code>[A-Za-z]{0,2}\d{3,5})(?![\dA-Za-z:/.\-]|\s?(?:"
+    r"人|名|位|元|塊|年|學年|月|日|號|點|時|分|個|次|件|份|張|間|週|天|小時|公尺|%))(?:\s?(?:會議室|研討室|教室|辦公室|研究室|實驗室|室))?")
+_BEFORE_UNIT = re.compile("|".join(sorted(
+    (*map(re.escape, lexicon.ZH_LOCATION_STOP_TOKENS), "位於", "前往", "在", "於", "到", "至", "往", "去"), key=len, reverse=True)))
+_CLOCK_LIKE = re.compile(r"(?:[01]\d|2[0-3])[0-5]\d")
+
+
+def _unit_room(text: str) -> Optional[LocationMatch]:
+    for m in _UNIT_ROOM.finditer(text):
+        # "醫院 0900" is more likely a time; only a department is followed by a four-digit room often enough.
+        if _CLOCK_LIKE.fullmatch(m["code"]) and not m["kind"].startswith("系"):
+            continue
+        words = list(_BEFORE_UNIT.finditer(m["unit"]))         # "開會在交管系": the name starts after the last such word
+        cut = words[-1].end() if words else 0
+        if len(m["unit"]) - cut <= len(m["kind"]):
+            continue
+        keyword = words and words[-1].group() not in lexicon.ZH_LOCATION_STOP_TOKENS
+        return LocationMatch(m.group()[cut:], (m.start() + (words[-1].start() if keyword else cut), m.end()))
+    return None
+
+
 # A line that is only a place, as event pages list them: an address, a venue, or just a city.
 _ADDRESS_LINE = re.compile(
     r"^(?:\d{3,6}\s*)?(?:[\u4e00-\u9fff]{1,3}[市縣])?[\u4e00-\u9fff]{1,4}[區鄉鎮市](?:[\u4e00-\u9fff]{1,4}[里村])?"
@@ -206,6 +229,7 @@ def find_location(text: str) -> LocationMatch:
     """Return the location phrase and the span (keyword included) to remove from the title text."""
     return (_labeled(_ZH_LABELED, _ZH_LABEL_STOP, text, 60)
             or _labeled(_EN_LABELED, _EN_LABEL_STOP, text, 100)
+            or _unit_room(text)
             or _room_code(text)
             or _zh_preposition(text)
             or _en_preposition(text)

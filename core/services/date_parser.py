@@ -263,7 +263,7 @@ def _r_zh_month_rel(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
 
 def _r_zh_absolute(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
     month, day = zh_to_int(m.group("mo")), zh_to_int(re.sub(r"[日號\s]", "", m.group("d")))
-    year = int(m.group("y")) if m.group("y") else None
+    year = _full_year(m.group("y")) if m.group("y") else None
     if month is None or day is None:
         return None
     result, rolled = _month_day_to_date(month, day, year, ctx.today)
@@ -309,6 +309,20 @@ def _r_zh_month_pos(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
 
 
 # --- numeric rules -----------------------------------------------------------------
+_ROC_YEAR = r"1[0-4]\d"               # 民國 100-149, only as part of a full date ("115/12/29", "115年12月29日")
+
+
+def _full_year(token: str) -> int:
+    return int(token) + 1911 if len(token) == 3 else int(token)
+
+
+def _r_numeric_roc(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
+    try:
+        return _Resolved(dt.date(_full_year(m.group("y")), int(m.group("m")), int(m.group("d"))), rank=0)
+    except ValueError:
+        return None                    # just numbers
+
+
 def _r_numeric_ymd(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
     try:
         return _Resolved(dt.date(int(m.group("y")), int(m.group("m")), int(m.group("d"))), rank=0)
@@ -419,8 +433,9 @@ _RULES: list[_Rule] = [
     _Rule("zh_week_only", _c(r"(?P<mod>下下|下)\s*個?\s*(?:週|星期|禮拜)(?![%s末])" % _ZH_WD), _r_zh_week_only),
     _Rule("zh_month_rel", _c(r"(?P<m>下個月|下月|這個月|本月|這月)\s*(?P<d>@NUM@)\s*[號日]"), _r_zh_month_rel),
     _Rule("zh_month_pos", _c(r"(?:(?P<m>下下個月|下個月|下月|這個月|本月|這月|上個月)|(?P<mo>@NUM@)月|(?<![個每])月)(?P<pos>初|中|底|末)(?P<before>前|之前|以前|止|截止)?"), _r_zh_month_pos),
-    _Rule("zh_absolute", _c(r"""(?:(?P<y>\d{4})\s*年\s*)?(?P<mo>@NUM@)\s*月\s*
-                              (?P<d>\d{1,2}\s*[日號]?|[零〇一二兩三四五六七八九十]{1,3}\s*[日號])(?![\d點時:])"""), _r_zh_absolute),
+    _Rule("zh_absolute", _c(r"""(?:(?:民國\s*)?(?P<y>\d{4}|(?<!\d)%s)\s*年\s*)?(?P<mo>@NUM@)\s*月\s*
+                              (?P<d>\d{1,2}\s*[日號]?|[零〇一二兩三四五六七八九十]{1,3}\s*[日號])(?![\d點時:])""" % _ROC_YEAR), _r_zh_absolute),
+    _Rule("numeric_roc", _c(r"(?:民國\s*)?(?<![\d/.\-])(?<!\d:)(?P<y>%s)(?:\s?/\s?|\.)(?P<m>\d{1,2})(?:\s?/\s?|\.)(?P<d>\d{1,2})(?![\d/:]|\.\d)" % _ROC_YEAR), _r_numeric_roc),
     _Rule("numeric_ymd", _c(r"(?<![\d/.\-])(?<!\d:)(?P<y>\d{4})(?:\s?/\s?|[.\-])(?P<m>\d{1,2})(?:\s?/\s?|[.\-])(?P<d>\d{1,2})(?![\d/:])"), _r_numeric_ymd),
     _Rule("numeric_md", _c(r"(?<![\d/.\-])(?<!\d:)(?P<a>\d{1,2})\s?/\s?(?P<b>\d{1,2})(?:\s?/\s?(?P<y>\d{4}|\d{2}))?(?![\d/:])"), _r_numeric_md),
     _Rule("paren_weekday_zh", _c(r"(?<=[\d日號]) ?[(\[]\s*(?:週|星期|禮拜)?\s*(?P<wd>[%s])\s*[)\]]" % _ZH_WD), _r_paren_weekday),
@@ -457,8 +472,8 @@ class DateMatch:
 _SEPARATOR = r"(?:~|〜|～|–|—|-|至|到)"
 _RANGE_GAP = re.compile(r"^\s*(?P<time>[^~〜～–—\-至到]{0,16}?)\s*(?P<sep>%s|\bto\b|\buntil\b|\bthrough\b)\s*$" % _SEPARATOR, re.I)
 # Right after the first day: "-12/22", "-2027/1/2", "-22", "至22日" (the rules above do not see a date after "-").
-_RANGE_NEXT = re.compile(r"""\s*(?P<sep>%s)\s*(?:(?:(?P<y>\d{4})\s?/\s?)?(?P<mo>\d{1,2})\s?/\s?(?P<md>\d{1,2})
-                             |(?P<d>\d{1,2}|[一二三四五六七八九十]{1,3})\s*[日號]?)(?![\d/.:點時月])""" % _SEPARATOR, re.X)
+_RANGE_NEXT = re.compile(r"""\s*(?P<sep>%s)\s*(?:(?:(?P<y>\d{4}|%s)\s?/\s?)?(?P<mo>\d{1,2})\s?/\s?(?P<md>\d{1,2})
+                             |(?P<d>\d{1,2}|[一二三四五六七八九十]{1,3})\s*[日號]?)(?![\d/.:點時月])""" % (_SEPARATOR, _ROC_YEAR), re.X)
 _MAX_RANGE_DAYS = 366
 
 
@@ -490,7 +505,7 @@ def _date_range(text: str, resolved: list, hints: list) -> Optional[tuple]:
         m = _RANGE_NEXT.match(text, after)
         if m:
             if m["mo"]:
-                last = _last_day(r1.date, int(m["y"]) if m["y"] else None, int(m["mo"]), int(m["md"]))
+                last = _last_day(r1.date, _full_year(m["y"]) if m["y"] else None, int(m["mo"]), int(m["md"]))
             else:
                 day = zh_to_int(m["d"])
                 last = _last_day(r1.date, r1.date.year, r1.date.month, day) if day else None

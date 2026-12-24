@@ -432,6 +432,10 @@ def find_time(text: str, default_period: Optional[str] = None) -> TimeMatch:
         result.warnings.append(f"“{label}” is read as 00:00, the start of the day; use the next day's date for end-of-day midnight.")
     elif amb and not first_kind.startswith("hhmm"):
         result.warnings.append(f"“{label}” has no clear AM/PM; assumed {format_time(start)}. Please check.")
-    if len(found) > 1:
+    # The same start given again with its end ("14:00" ... "下午2:00 - 4:00") completes the first one.
+    same_start = [res for _, _, res, _ in found if res[0] == start]
+    if end is None:
+        result.end = next((res[1] for res in same_start if res[1]), None)
+    if len(same_start) < len(found) or any(res[1] not in (None, result.end) for res in same_start):
         result.warnings.append(f"More than one time found; using “{label}”.")
     return result
