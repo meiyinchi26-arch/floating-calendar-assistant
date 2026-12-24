@@ -38,6 +38,7 @@ def _strip_zh_edges(s: str) -> str:
 def clean_clause(clause: str) -> str:
     """Remove labels, fillers, connectors and edge punctuation from one clause."""
     s = tidy(lexicon.LABEL_RE.sub(" ", clause))
+    s = re.sub(r"^(?:大家好|各位好|各位早安|同事們好|嗨|哈囉|早安|午安)[~、: ]+", "", s)
     s = re.sub(r"\(\s*\)|\[\s*\]", "", s)
     previous = None
     while s and s != previous:

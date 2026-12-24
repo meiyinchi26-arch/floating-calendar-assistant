@@ -143,6 +143,10 @@ def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
     period_all_day = False
 
     times = time_parser.find_time(work, dates.period_hint)
+    if dates.date and not times.start and not all_day:
+        noon = re.search(r"中午(?!\s*(?:前|後|以前|以後|左右|[0-9零一二三四五六七八九十兩]))", work)
+        if noon:
+            times = time_parser.TimeMatch(start=dt.time(12), spans=[noon.span()], text=noon.group())
     several_days_all_day = False
     daily_hours = ""
     if dates.end_date and not all_day:

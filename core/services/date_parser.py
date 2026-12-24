@@ -434,7 +434,7 @@ _RULES: list[_Rule] = [
     _Rule("zh_month_rel", _c(r"(?P<m>下個月|下月|這個月|本月|這月)\s*(?P<d>@NUM@)\s*[號日]"), _r_zh_month_rel),
     _Rule("zh_month_pos", _c(r"(?:(?P<m>下下個月|下個月|下月|這個月|本月|這月|上個月)|(?P<mo>@NUM@)月|(?<![個每])月)(?P<pos>初|中|底|末)(?P<before>前|之前|以前|止|截止)?"), _r_zh_month_pos),
     _Rule("zh_absolute", _c(r"""(?:(?:民國\s*)?(?P<y>\d{4}|(?<!\d)%s)\s*年\s*)?(?P<mo>@NUM@)\s*月\s*
-                              (?P<d>\d{1,2}\s*[日號]?|[零〇一二兩三四五六七八九十]{1,3}\s*[日號])(?![\d點時:])""" % _ROC_YEAR), _r_zh_absolute),
+                              (?P<d>(?:\d{1,2}|[零〇一二兩三四五六七八九十]{1,3})\s*[日號]|\d{1,2}(?![\d點時:]))""" % _ROC_YEAR), _r_zh_absolute),
     _Rule("numeric_roc", _c(r"(?:民國\s*)?(?<![\d/.\-])(?<!\d:)(?P<y>%s)(?:\s?/\s?|\.)(?P<m>\d{1,2})(?:\s?/\s?|\.)(?P<d>\d{1,2})(?![\d/:]|\.\d)" % _ROC_YEAR), _r_numeric_roc),
     _Rule("numeric_ymd", _c(r"(?<![\d/.\-])(?<!\d:)(?P<y>\d{4})(?:\s?/\s?|[.\-])(?P<m>\d{1,2})(?:\s?/\s?|[.\-])(?P<d>\d{1,2})(?![\d/:])"), _r_numeric_ymd),
     _Rule("numeric_md", _c(r"(?<![\d/.\-])(?<!\d:)(?P<a>\d{1,2})\s?/\s?(?P<b>\d{1,2})(?:\s?/\s?(?P<y>\d{4}|\d{2}))?(?![\d/:])"), _r_numeric_md),

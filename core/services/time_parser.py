@@ -222,7 +222,7 @@ _NEG_BEFORE = re.compile(
     r"(?:會議室|教室|辦公室|研究室|實驗室|房|室|樓|棟|號|編號|代號|代碼|碼|案號|專案|單號|序號|工號|員編|分機|電話"
     r"|(?<![A-Za-z])(?:room|rm|no|id|code|project|ticket|ext|tel|phone|zip|fy)\.?|[#$＄￥¥]|NT\$?)\s*[:：#]?\s*$", re.I)
 _NEG_AFTER = re.compile(
-    r"^\s?(?:會議室|教室|辦公室|研究室|實驗室|室|樓|棟|號|年|月|日(?!程|期)|元|塊|人(?!員|事|力|資)|位(?!置)|個|次|筆|件|張"
+    r"^\s?(?:會議室|教室|辦公室|研究室|實驗室|室|樓|棟|號|年(?!度|終|會|初|中|末|假|節)|月|日(?!程|期)|元|塊|人(?!員|事|力|資)|位(?!置)|個|次|筆|件|張"
     r"|公里|公尺|公斤|公分|分鐘|小時|天(?!氣)|km\b|kg\b|cm\b|mm\b|m\b|%|hrs?\b|hours?\b|minutes?\b|mins?\b|days?\b"
     r"|people\b|persons?\b|yuan\b|ntd\b|usd\b|px\b)", re.I)
 _STRONG_BEFORE = re.compile(
@@ -257,6 +257,9 @@ def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = N
         return "strong"
     if _AT_BEFORE.search(before):
         return "at"
+    # A separate time field between a dated clause and an explicit venue.
+    if re.search(r"[,;，]\s*$", before) and re.match(r"\s*[,;，]\s*(?:地點|地址|場地|location)\s*:", after_line, re.I):
+        return "pos"
     if _POS_AFTER.match(after_line):
         return "pos"
     if not text[line_begin:start].strip() and after_line.strip():
