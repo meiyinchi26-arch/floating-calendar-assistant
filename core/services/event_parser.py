@@ -198,6 +198,7 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
     event = CalendarEvent(
         title=title.title,
         date=dates.date,
+        date_period=dates.text if dates.period_only else "",
         start_time=None if all_day else times.start,
         end_time=None if all_day else times.end,
         location=location.location,

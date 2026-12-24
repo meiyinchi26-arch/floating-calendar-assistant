@@ -466,6 +466,7 @@ class DateMatch:
     end_date: Optional[dt.date] = None   # "12/20-12/22", "12月20日至22日": the last day
     end_text: str = ""
     alternatives: tuple[dt.date, ...] = ()
+    period_only: bool = False
     separator_at: int = -1               # where "-" / "到" between the two days is; times before it belong to the first
 
 
@@ -588,6 +589,7 @@ def find_date(text: str, now: dt.datetime) -> DateMatch:
     result.date, result.text = p_res.date, p_label
     result.ambiguous = result.ambiguous or p_res.ambiguous
     result.all_day_hint = p_res.all_day_hint
+    result.period_only = p_res.period is not None or p_res.all_day_hint
     if p_res.warning:
         result.warnings.append(p_res.warning)
     for res, label, span in resolved + hints:

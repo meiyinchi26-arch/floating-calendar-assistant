@@ -22,6 +22,8 @@ _NEGATED = re.compile(
     r"(?:會議|課程|活動|預約|約會|聚餐|例會|講座|面談)(?:已經?|臨時)?(?:取消|暫停|停辦)|"
     r"^(?:no (?:meetings?|appointments?|events?)\b|cancel(?:l)?ed\b)|"
     r"\b(?:meeting|appointment|event)\s+(?:is |was |has been )?cancel(?:l)?ed\b", re.I)
+_OPEN_INVITATION = re.compile(r"(?:找|挑|選|擇|約)(?:個?時間|一?天|個?日子|個?空檔)|改天|另約|再約")
+_DEADLINE_TASK = re.compile(r"截止|期限|繳交|交件|交付|交報告|提交|送件|完成|繳費|繳款|寄出|報名|回覆|到期|結案")
 _TASK = re.compile(r"提醒|記得|出門|送件|寄出|繳費|取件|拿|買|接人|搭車|還書|赴約|繳款|搬家|接機|訂位|領取|運動|健身|上班|下班|值班")
 
 
@@ -29,6 +31,15 @@ def _actionable(event: CalendarEvent) -> bool:
     title = normalize(event.title)
     if not title or _NEGATED.search(title):
         return False
+    # Preserve a real deadline, but never schedule an invitation on an arbitrary
+    # representative day selected by the lower-level date parser.
+    if _OPEN_INVITATION.search(title) and (event.date_period or event.date is None):
+        return False
+    if event.date_period:
+        if event.start_time:
+            # An explicit clock at month-end uses the last calendar day.
+            return bool(re.search(r"月(?:底|末)", event.date_period))
+        return event.is_all_day and bool(_DEADLINE_TASK.search(title))
     if event.start_time is not None or event.is_all_day:
         return True
     if "start_time" in event.ambiguous_fields and lexicon.has_event_keyword(title):

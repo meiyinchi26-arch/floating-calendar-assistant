@@ -40,3 +40,31 @@ def test_topic_with_a_conjunction_is_not_a_clock_choice(now):
     event, = parse_capture("明天 09:00-10:00 自建或採購討論", now)
     assert event.title == "自建或採購討論"
     assert (event.start_time, event.end_time) == (dt.time(9), dt.time(10))
+
+
+@pytest.mark.parametrize("text", [
+    "下週 10:00 開會", "下個月中 09:00 聚餐",
+    "下禮拜挑一天討論", "下週簡報", "下個月中討論", "月底前找個時間吃飯", "這幾天找一天 10:00 聚餐",
+])
+def test_an_unsettled_period_is_not_an_appointment(now, text):
+    assert parse_capture(text, now) == []
+
+
+@pytest.mark.parametrize("text,day", [
+    ("月底前繳交報告", dt.date(2026, 11, 30)),
+    ("下個月底前完成專案", dt.date(2026, 12, 31)),
+])
+def test_month_end_deadline_remains_an_all_day_draft(now, text, day):
+    event, = parse_capture(text, now)
+    assert event.date == day and event.is_all_day
+    assert event.start_time is event.end_time is None and "date" in event.ambiguous_fields
+
+
+def test_exact_day_takes_priority_over_week_only(now):
+    event, = parse_capture("下週 11/26 產品簡報", now)
+    assert event.title == "產品簡報" and event.date == dt.date(2026, 11, 26)
+
+
+def test_a_clock_can_anchor_a_month_end_meeting(now):
+    event, = parse_capture("月底 10:00 專案會議", now)
+    assert (event.date, event.start_time) == (dt.date(2026, 11, 30), dt.time(10))
