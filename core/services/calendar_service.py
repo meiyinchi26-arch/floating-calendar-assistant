@@ -40,7 +40,6 @@ class CalendarInfo:
     id: str
     name: str
     primary: bool = False
-    writable: bool = True
 
 
 @dataclass(frozen=True)
@@ -199,7 +198,7 @@ class CalendarService:
         except Exception as exc:  # noqa: BLE001
             raise self._translate(exc) from exc
         calendars = [CalendarInfo(i["id"], i.get("summaryOverride") or i.get("summary") or i["id"],
-                                  bool(i.get("primary")), i.get("accessRole", "owner") in ("writer", "owner"))
+                                  bool(i.get("primary")))
                      for i in items]
         calendars.sort(key=lambda c: (not c.primary, c.name.lower()))
         return calendars

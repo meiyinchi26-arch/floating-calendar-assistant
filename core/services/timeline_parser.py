@@ -40,7 +40,6 @@ class _Item:
     line: int
     text: str
     group: int                         # date block id
-    adjacent_location: bool = False    # location came from the same line
     absorbed: bool = False             # an end marker that was merged into a start
 
 
@@ -180,7 +179,7 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
         return [event_parser.parse_event(text, now)]
 
     items: list[_Item] = []
-    locations: list[tuple[int, int, str, bool, Optional[_Item], bool]] = []   # (line, group, raw, separated, previous item, labeled)
+    locations: list[tuple[int, str, bool, Optional[_Item], bool]] = []   # (group, raw, separated, previous item, labeled)
     notes: list[tuple[int, str]] = []                                   # leftover text lines (line index, text)
     themes: dict[int, list[str]] = {}
     current_date: Optional[dt.date] = None
@@ -209,7 +208,7 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
             ev.title = topic if role != "point" and topic else (_FILLER_START.sub("", ev.title) or ev.title)
             if role == "point":
                 topic = ev.title
-            item = _Item(ev, role, topic, idx, raw_line, group, adjacent_location=bool(ev.location))
+            item = _Item(ev, role, topic, idx, raw_line, group)
             items.append(item)
             last_item, last_was_item = item, True
             continue
@@ -226,7 +225,7 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
             continue
         loc = _is_location_line(line)
         if loc:
-            locations.append((idx, group, loc.location, blank_before or not last_was_item,
+            locations.append((group, loc.location, blank_before or not last_was_item,
                               last_item if last_was_item else None, bool(_LABEL_LINE.match(line))))
             last_was_item = False
             continue
@@ -234,7 +233,7 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
         last_was_item = False
 
     events = _pair_boundaries(items)
-    _attach_locations(items, events, locations)
+    _attach_locations(items, locations)
     _attach_notes(items, events, notes, themes)
     for ev in events:
         event_parser.finalize(ev)
@@ -282,9 +281,8 @@ def _close(end: _Item, open_starts: list[_Item]) -> None:
     end.absorbed = True
 
 
-def _attach_locations(items: list[_Item], events: list[CalendarEvent],
-                      locations: list[tuple[int, int, str, bool, Optional[_Item], bool]]) -> None:
-    for line_idx, group, raw, separated, previous, labeled in locations:
+def _attach_locations(items: list[_Item], locations: list[tuple[int, str, bool, Optional[_Item], bool]]) -> None:
+    for group, raw, separated, previous, labeled in locations:
         loc = raw
         if previous is not None and not separated:
             target = previous

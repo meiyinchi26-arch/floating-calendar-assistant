@@ -3,10 +3,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QKeySequenceEdit, QLabel,
+    QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QKeySequenceEdit, QLabel,
     QSpinBox, QVBoxLayout,
 )
 

@@ -283,14 +283,14 @@ def _r_zh_month_pos(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
     first = ctx.today.replace(day=1)
     if m.group("m"):
         shift = {"下下個月": 2, "下個月": 1, "下月": 1, "上個月": -1}.get(m.group("m"), 0)
-        month_first, explicit_month = add_months(first, shift), True
+        month_first = add_months(first, shift)
     elif m.group("mo"):
         month = zh_to_int(m.group("mo"))
         if month is None or not 1 <= month <= 12:
             return None
-        month_first, explicit_month = dt.date(ctx.today.year, month, 1), True
+        month_first = dt.date(ctx.today.year, month, 1)
     else:
-        month_first, explicit_month = first, False
+        month_first = first
 
     def pick(base: dt.date) -> dt.date:
         if pos in ("底", "末"):
@@ -299,8 +299,8 @@ def _r_zh_month_pos(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
 
     day, note = pick(month_first), ""
     if day < ctx.today and not (m.group("m") and m.group("m") != "這個月"):
-        later = add_months(month_first, 1 if not m.group("mo") else 12)
-        day, note = pick(later), f" It has already passed, so the next one ({pick(later)}) was used."
+        day = pick(add_months(month_first, 1 if not m.group("mo") else 12))
+        note = f" It has already passed, so the next one ({day}) was used."
     deadline = bool(m.group("before"))
     label = m.group(0).strip()
     what = "a deadline" if deadline else "a period of the month"

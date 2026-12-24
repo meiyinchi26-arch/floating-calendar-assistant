@@ -140,12 +140,6 @@ class GuestEditor(QWidget):
         self._set_emails(self._emails + [e for e in valid if e.lower() not in known], emit=False)
         self.entry.setText(", ".join(invalid))     # always a change (a valid address left it), so textChanged is emitted
 
-    def set_flag(self, name: str, value: bool) -> None:
-        """Highlight (invalid / ambiguous / defaulted) is drawn on the entry box."""
-        self.entry.setProperty(name, value)
-        self.entry.style().unpolish(self.entry)
-        self.entry.style().polish(self.entry)
-
     # -- internals ----------------------------------------------------------------
     def _on_entry_edited(self, text: str) -> None:
         self.textEdited.emit(text)

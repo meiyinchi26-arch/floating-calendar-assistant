@@ -388,8 +388,7 @@ def _handle(kind: str, m: re.Match, default_period: Optional[str]):
     if kind == "en_single":
         if g.get("noon"):
             word = g["noon"].lower()
-            t = _T(12, 0, special="midnight") if word == "midnight" else _T(12, 0, "noon")
-            t = t if word == "midnight" else _T(12, 0, period="noon")
+            t = _T(12, 0, special="midnight") if word == "midnight" else _T(12, 0, period="noon")
         elif g.get("h"):
             t = _T(int(g["h"]), int(g["m"] or 0), _period_en(m), _ap(g["ap"]), colon=bool(g["m"]))
         elif g.get("h24"):

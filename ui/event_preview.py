@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QModelIndex, Qt, Signal
 from PySide6.QtGui import QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QCompleter, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QCheckBox, QCompleter, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
     QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -243,8 +243,7 @@ class EventPreview(QWidget):
     def set_highlights(self, invalid: set[str]) -> None:
         """Red = invalid/missing, solid amber = ambiguous (confirm), dashed amber = app default."""
         mapping = {"title": self.title, "date": self.date, "end_date": self.end_date, "start_time": self.start,
-                   "end_time": self.end, "reminder": self.reminder, "attendees": self.guests}
-        mapping["attendees"] = self.guests.entry
+                   "end_time": self.end, "reminder": self.reminder, "attendees": self.guests.entry}
         for key, widget in mapping.items():
             bad = key in invalid
             self._set_prop(widget, "invalid", bad)

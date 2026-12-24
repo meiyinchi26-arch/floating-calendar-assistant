@@ -8,7 +8,7 @@ from typing import Optional
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QIcon, QKeyEvent
 from PySide6.QtWidgets import (
-    QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
@@ -38,7 +38,6 @@ _STATE_COLORS = {
 
 
 _DONE = ("created", "exists")
-MAX_LIST_ROWS = 5
 
 
 @dataclass
@@ -177,7 +176,6 @@ class FloatingWidget(QWidget):
         form_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         form_scroll.setStyleSheet("QScrollArea{background:transparent;} QScrollArea>QWidget>QWidget{background:transparent;}")
         form_scroll.setWidget(self.preview)
-        self._form_scroll = form_scroll
         right.addWidget(form_scroll, 1)
         # "I've checked the highlighted values" belongs to the fields it confirms, so it sits under them.
         self._ack_box = QWidget()
@@ -255,9 +253,6 @@ class FloatingWidget(QWidget):
     def set_guest_provider(self, provider) -> None:
         self.preview.set_guest_provider(provider)
 
-    def selected_text(self) -> str:
-        return self._text.toPlainText()
-
     def begin_parsing(self, text: str) -> None:
         """Show the captured text and wait for the local parser."""
         self._text.setPlainText(text)
@@ -309,14 +304,12 @@ class FloatingWidget(QWidget):
         lay = self.layout()
         lay.invalidate()
         lay.activate()
-        left, right = self._left, self._columns
         chrome = self.height() - self._columns.geometry().height()          # header, status rows, buttons, margins
-        left_w = max(left.geometry().width(), 200)
+        left_w = max(self._left.geometry().width(), 200)
         det = self.preview.details
         det_h = det.layout().minimumHeightForWidth(left_w) if det.isVisibleTo(self) else 0
-        src_h = 0
         multi_h = (16 + min(rows, 12) * 28 + 8 + 34 + 12) if rows else 0
-        left_need = 20 + self._text.minimumHeight() + multi_h + max(src_h, 0) + max(det_h, 0) + 30
+        left_need = 20 + self._text.minimumHeight() + multi_h + max(det_h, 0) + 30
         right_need = (self.preview.sizeHint().height() + 8 + self._ack_box.sizeHint().height()) if self.preview.isVisibleTo(self) else 0
         self._list.setMinimumHeight(0)
         need = max(chrome + max(left_need, right_need) + 12, int(self.width() * MIN_ASPECT))
