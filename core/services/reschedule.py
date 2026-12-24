@@ -1,0 +1,160 @@
+"""Notices that something was moved: tell the old time from the new one.
+
+    管理會議由12/29 14:00改到12/30 10:00            原時間：12/29 14:00
+    原訂12/29 14:00管理會議，改至12/30 10:00         新時間：12/30 10:00
+    The review was moved from Dec 29 2pm to Dec 30 10am
+
+``read`` takes the old time out, so the other parsers see only the new one ("管理會議 12/30 10:00").
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+from dataclasses import dataclass, replace
+from typing import Optional
+
+from core.services import date_parser, lexicon, time_parser
+from core.services.text_preprocessor import mask_spans, normalize
+
+
+@dataclass(frozen=True)
+class Move:
+    """The old time as far as it was given, and the new one to recognize the event by."""
+    old_date: Optional[dt.date]
+    old_start: Optional[dt.time]
+    new_date: Optional[dt.date]
+    new_start: Optional[dt.time]
+
+
+_CHANGE = r"(?:改期|延期|順延|延後|提前|異動|變更|更改|更正|修正|調整)"
+_TO = re.compile(r"(?:(?:時間|日期)\s*)?(?:%s(?:至|到|為|成|於)|[改移](?:至|到|為|成|在))" % _CHANGE)
+_EN_FROM_TO = re.compile(r"\b(?:(?:has|have|had)\s+been\s+|(?:is|was|were|are)\s+)?(?:rescheduled|moved|postponed|changed|brought\s+forward)"
+                         r"\s+from\s+(?P<old>[^\n]+?)\s+to\s+(?=(?P<new>[^\n]+))", re.I)
+_OF_A_PLACE = re.compile(r"(?:地點|地址|場地|會議室|教室|連結|網址|主題|名稱)\s*(?:已|將|也)?\s*$")
+_OLD_LEAD = re.compile(r"(?:原(?:訂|定|本|先|來|為)?(?:會議|活動|開會)?(?:時間|日期)?(?:於|在|為|是)?\s*:?|[由從自於在])\s*$")
+_JUNK = re.compile(r"[\s:,、。;()（）]*")
+_OLD_LINE = re.compile(r"^\W*(?:原(?:訂|定|本|先|來)?(?:的)?(?:會議|活動|開會)?(?:時間|日期)|%s前(?:的)?(?:會議|活動|開會)?(?:時間|日期)?"
+                       r"|(?:original|old|previous)\s+(?:date|time))\s*:(?P<value>.+)$" % _CHANGE, re.I)
+_NEW_LABEL = re.compile(r"^\W*(?:新(?:的)?(?:會議|活動|開會)?(?:時間|日期)|(?:%s|更新)(?:後|為)(?:的)?(?:會議|活動|開會)?(?:時間|日期)?"
+                        r"|(?:new|updated)\s+(?:date|time))\s*:" % _CHANGE, re.I)
+# What is left of such words at the end of a name once the dates are gone: "管理會議改期至", "管理會議時間變更為".
+_NAME_TAIL = re.compile(r"(?:的)?(?:時間|日期)?(?:已|將)?(?:(?:改期|延期|順延)(?:至|到|為|於)?|%s(?:至|到|為|成|於)|改(?:至|到|為|成))$" % _CHANGE)
+_NOTICE_TAIL = re.compile(r"(?:的)?(?:時間|日期)?%s$" % _CHANGE)
+
+
+def clean_name(name: str, notice: bool = False) -> str:
+    """"管理會議改期至" -> "管理會議". With ``notice`` (the name of a notice) also "管理會議異動" -> "管理會議"."""
+    for tail in (_NAME_TAIL, _NOTICE_TAIL) if notice else (_NAME_TAIL,):
+        shorter = tail.sub("", name).rstrip()
+        # "討論延期" is about a delay; a name must be left.
+        if shorter != name and lexicon.has_event_keyword(shorter) and shorter not in ("討論", "報告", "檢查"):
+            name = shorter
+    return name
+
+
+@dataclass(frozen=True)
+class _When:
+    date: Optional[dt.date]
+    start: Optional[dt.time]
+    end: Optional[dt.time]
+    dates: tuple[tuple[int, int], ...]
+    times: tuple[tuple[int, int], ...]
+
+    @property
+    def spans(self) -> list[tuple[int, int]]:
+        return sorted(self.dates + self.times)
+
+    def __bool__(self) -> bool:
+        return self.date is not None or self.start is not None
+
+
+def _when(text: str, now: dt.datetime) -> _When:
+    dates = date_parser.find_date(text, now)
+    times = time_parser.find_time(mask_spans(text, dates.spans), dates.period_hint)
+    return _When(dates.date, times.start, times.end, tuple(dates.spans) if dates.date else (),
+                 tuple(times.spans) if times.start else ())
+
+
+def _past(when: _When, text: str, now: dt.datetime) -> _When:
+    """An old day without a year may be over: "12/20" on 12/24 is last week, not next year."""
+    if when.date and (when.date - now.date()).days > 300 and not re.search(r"\d{3,4}\s*[年/.\-]", text):
+        try:
+            return replace(when, date=when.date.replace(year=when.date.year - 1))
+        except ValueError:
+            pass
+    return when
+
+
+def _clock(when: _When) -> str:
+    return f"{when.start:%H:%M}" + (f"-{when.end:%H:%M}" if when.end else "")
+
+
+def _complete(old: _When, after: str, new: _When) -> str:
+    """``after``, the text with the new time, complete. A day or time the notice does not repeat is taken from the old one."""
+    if new.date is None and old.date is not None:
+        after = f"{old.date.isoformat()} {after}"
+    elif new.start is None and old.start is not None and not lexicon.ALL_DAY_RE.search(after):
+        cut = max(end for _, end in new.dates)
+        after = f"{after[:cut]} {_clock(old)} {after[cut:]}"
+    return after.strip()
+
+
+def _move(old: _When, new: _When) -> Move:
+    return Move(old.date, old.start, new.date or old.date, new.start or old.start)
+
+
+def _read_line(line: str, now: dt.datetime) -> Optional[tuple[str, str, Move]]:
+    """(the text before the change, the new time and what follows it, the move) or None."""
+    english = _EN_FROM_TO.search(line)
+    if english:
+        old, new = _past(_when(english["old"], now), english["old"], now), _when(english["new"], now)
+        if old and new:
+            return line[:english.start()].strip(), _complete(old, english["new"], new), _move(old, new)
+    for m in _TO.finditer(line):
+        before, after = line[:m.start()], line[m.end():]
+        if _OF_A_PLACE.search(before):                       # "地點改為 ..."
+            continue
+        new = _when(after, now)
+        if not new or not _JUNK.fullmatch(after[:new.spans[0][0]]):     # "改為線上會議，10:00 開始"
+            continue
+        old = _past(_when(before, now), before, now)
+        if not old:
+            continue
+        first = old.spans[0][0]
+        lead = _OLD_LEAD.search(before[:first])
+        last = max(end for _, end in old.spans)
+        of = re.match(r"\s*的", before[last:])                # "原定於12/29的管理會議"
+        before = mask_spans(before, [*old.spans, (lead.start() if lead else first, first), (last, last + (of.end() if of else 0))])
+        return before.strip(), _complete(old, after, new), _move(old, new)
+    return None
+
+
+def read(text: str, now: dt.datetime) -> tuple[str, list[Move]]:
+    """``text`` without the old times, and what was moved. A text without such a notice comes back as it is."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    found = {i: f for i, raw in enumerate(lines) if (f := _read_line(normalize(raw), now))}
+    for i, (before, after, _) in found.items():
+        # Several events are told apart by lines that start with a time.
+        lines[i] = f"{before} {after}".strip() if len(found) == 1 else f"{after} {before}".strip()
+    if found:
+        return "\n".join(lines), [move for *_, move in found.values()]
+    # The old and the new time on lines of their own.
+    old_at = [(i, m) for i, raw in enumerate(lines) if (m := _OLD_LINE.match(normalize(raw)))]
+    if len(old_at) != 1:
+        return text, []
+    at, match = old_at[0]
+    old = _past(_when(match["value"], now), match["value"], now)
+    rest = lines[:at] + lines[at + 1:]
+    new = _when("\n".join(normalize(line) for line in rest), now)
+    if not old or not new:
+        return text, []
+    for i, raw in enumerate(rest):
+        label = _NEW_LABEL.match(normalize(raw))
+        if label:
+            value = normalize(raw)[label.end():]
+            when = _when(value, now)
+            rest[i] = "時間: " + _complete(old, value, when) if when else raw
+            if when:
+                new = replace(when, date=when.date or old.date, start=when.start or old.start)
+            break
+    return "\n".join(rest), [Move(old.date, old.start, new.date, new.start)]

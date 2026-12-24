@@ -52,6 +52,8 @@ class SettingsDialog(QDialog):
         self.suggest.setChecked(settings.suggest_guests_from_calendar)
         self.conflicts = QCheckBox("Point out events in my calendars at the same time")
         self.conflicts.setChecked(settings.check_conflicts)
+        self.similar = QCheckBox("Offer to move an event with a similar name")
+        self.similar.setChecked(settings.find_similar)
         self.autostart = QCheckBox("Start with Windows")
         self.autostart.setChecked(start_with_windows)
         self.error = QLabel("")
@@ -66,6 +68,7 @@ class SettingsDialog(QDialog):
         form.addRow("Default event color", self.color)
         form.addRow("", self.suggest)
         form.addRow("", self.conflicts)
+        form.addRow("", self.similar)
         form.addRow("", self.autostart)
         note = QLabel("The default duration is only used when the text gives no end time; "
                       "the preview marks it as a default. Hotkey changes apply immediately.\n"
@@ -100,6 +103,7 @@ class SettingsDialog(QDialog):
         s.default_color_id = self.color.currentData() or ""
         s.suggest_guests_from_calendar = self.suggest.isChecked()
         s.check_conflicts = self.conflicts.isChecked()
+        s.find_similar = self.similar.isChecked()
         self._result = SettingsResult(s, self.autostart.isChecked())
         self.accept()
 

@@ -8,7 +8,7 @@ COMMON_TIMEZONES = ("Asia/Taipei", "Asia/Tokyo", "Asia/Hong_Kong", "Asia/Singapo
                     "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles")
 DEFAULT_DURATION_MINUTES = 60
 DEFAULT_REMINDER_MINUTES = 10
-# Minimum scopes: create events (+ guests) and list calendars for the picker. Nothing else.
+# Minimum scopes: read, create and move events (+ guests), and list calendars for the picker. Nothing else.
 GOOGLE_SCOPES = (
     "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",

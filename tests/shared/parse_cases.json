@@ -2144,5 +2144,161 @@
     }
    }
   ]
+ },
+ {
+  "now": "2026-12-24T09:00",
+  "text": "管理會議由12/29 14:00改到12/30 10:00",
+  "expected": [
+   {
+    "title": "管理會議",
+    "date": "2026-12-30",
+    "end_date": null,
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-24T09:00",
+  "text": "原訂12/29 14:00管理會議，改至12/30 10:00",
+  "expected": [
+   {
+    "title": "管理會議",
+    "date": "2026-12-30",
+    "end_date": null,
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-24T09:00",
+  "text": "【管理會議異動通知】\n原訂時間：115/12/29 14:00\n更改後時間：115/12/30 10:00",
+  "expected": [
+   {
+    "title": "管理會議",
+    "date": "2026-12-30",
+    "end_date": null,
+    "start_time": "10:00",
+    "end_time": "11:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
+ },
+ {
+  "now": "2026-12-24T09:00",
+  "text": "管理會議改期至12/30 14:00",
+  "expected": [
+   {
+    "title": "管理會議",
+    "date": "2026-12-30",
+    "end_date": null,
+    "start_time": "14:00",
+    "end_time": "15:00",
+    "location": null,
+    "description": "",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.85,
+    "missing_fields": [
+     "end_time",
+     "location"
+    ],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "end_time",
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
  }
 ]

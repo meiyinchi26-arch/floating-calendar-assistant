@@ -33,11 +33,13 @@ class CalendarEvent:
     warnings: list[str] = field(default_factory=list)
     defaulted_fields: set[str] = field(default_factory=set)
     ambiguous_fields: set[str] = field(default_factory=set)
+    # When the text says the event was moved: the old day and start as far as given. Not part of to_dict().
+    moved_from: Optional[tuple[Optional[dt.date], Optional[dt.time]]] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "CalendarEvent":
         """The reverse of ``to_dict`` (missing keys get their defaults). Raises ValueError for a malformed date or time."""
-        names = {f.name for f in fields(cls)}
+        names = {f.name for f in fields(cls)} - {"moved_from"}
         values = {k: v for k, v in data.items() if k in names and v is not None}
         for key, convert in (("date", dt.date.fromisoformat), ("end_date", dt.date.fromisoformat), ("start_time", dt.time.fromisoformat),
                              ("end_time", dt.time.fromisoformat), ("defaulted_fields", set), ("ambiguous_fields", set)):

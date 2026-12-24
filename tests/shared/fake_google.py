@@ -74,9 +74,35 @@ class FakeGoogle:
                              if _moment(e["end"]) > low and _moment(e["start"]) < high]
                     return self._answer(200, {"items": found})
                 event_id = started[0].rsplit("/", 1)[1]
+                for event in sum(outer.existing.values(), []):
+                    if event.get("id") == event_id:
+                        return self._answer(200, event)
                 if event_id in outer.events:
                     return self._answer(200, {"id": event_id, "htmlLink": f"https://calendar.example/{event_id}"})
                 self._error(404, "notFound")
+
+            def do_PATCH(self):
+                started = self._start()
+                if started is None:
+                    return
+                calendar, _, event_id = urllib.parse.unquote(started[0]).split("/calendars/")[1].split("/")
+                event = next((e for e in outer.existing.get(calendar, []) if e.get("id") == event_id), None)
+                if event is None:
+                    return self._error(404, "notFound")
+                if self.headers.get("If-Match") != event["etag"]:
+                    return self._error(412, "conditionNotMet")
+                for key, value in started[1].items():
+                    if isinstance(value, dict):
+                        value = {k: v for k, v in {**event.get(key, {}), **value}.items() if v is not None}
+                        if "dateTime" in value and "+" not in value["dateTime"]:
+                            value["dateTime"] += "+08:00"
+                    event[key] = value
+                event["etag"] = f'"{int(event["etag"].strip(chr(34))) + 1}"'
+                if outer.drop_answers:
+                    outer.drop_answers -= 1
+                    self.close_connection = True
+                    return None
+                self._answer(200, event)
 
             def do_POST(self):
                 started = self._start()
@@ -98,10 +124,13 @@ class FakeGoogle:
         self.url = f"http://127.0.0.1:{self._server.server_port}/calendar/v3"
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
 
-    def add_existing(self, calendar, title, start, end):
-        """Put an event in a calendar (start and end as ISO date-times with an offset)."""
-        self.existing.setdefault(calendar, []).append(
-            {"summary": title, "start": {"dateTime": start}, "end": {"dateTime": end}})
+    def add_existing(self, calendar, title, start, end, **more):
+        """Put an event in a calendar (start and end as ISO date-times with an offset). Returns it."""
+        event = {"id": f"old{sum(map(len, self.existing.values()))}", "etag": '"1"', "summary": title,
+                 "htmlLink": "https://calendar.example/old", "organizer": {"self": True},
+                 "start": {"dateTime": start}, "end": {"dateTime": end}, **more}
+        self.existing.setdefault(calendar, []).append(event)
+        return event
 
     def titles(self):
         return [e["summary"] for e in self.events.values()]

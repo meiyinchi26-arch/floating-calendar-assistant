@@ -30,7 +30,7 @@ def build_controller_class():
     from desktop.window_manager import WindowManager
     from core.models.calendar_event import CalendarEvent
     from core.models.event_colors import normalize as normalize_color
-    from core.services import conflicts, event_parser, timeline_parser
+    from core.services import conflicts, event_parser, similar, timeline_parser
     from core.services.calendar_service import (
         CalendarAuthError, CalendarError, CalendarService, build_google_service,
     )
@@ -55,6 +55,8 @@ def build_controller_class():
         _guests_harvested = Signal(object)            # [(email, name, count)] from recent events
         _conflicts_found = Signal(int, object)        # check id, conflicts.Report (None = could not check)
 
+        _similar_found = Signal(int, object)          # search id, {key: [similar.Match]} (None = could not search)
+
         def __init__(self, app: QApplication, settings: Settings) -> None:
             super().__init__()
             self._settings = settings
@@ -68,21 +70,25 @@ def build_controller_class():
             self._create_after_signin = False
             self._harvested = False            # recent-event guests are read once per run
             self._creating_events: dict[int, object] = {}
+            self._moved_from: dict[int, object] = {}   # event key -> old day and time named in the text
             self._create_total = 0
             self._create_done_count = 0
             self._settings_dialog = None
             self._conflict_id = 0
             self._conflicts_checked = None     # what the last check was for: [(key, span)]
+            self._similar_id = 0
+            self._similar_checked = None       # what the last search was for
             self._conflict_timer = QTimer(self)
             self._conflict_timer.setSingleShot(True)
             self._conflict_timer.setInterval(700)   # wait until the typing stops
             self._conflict_timer.timeout.connect(self._check_conflicts)
+            self._conflict_timer.timeout.connect(self._find_similar)
             self.autostart = Autostart()
             icon = make_app_icon()
             self.guest_book = GuestBook(config.app_data_dir() / "guest_book.json")
             self.google = GoogleAuth()
             self.calendar = CalendarService(self._make_google_client)
-            # The conflict check gets a client of its own: the one of self.calendar may be busy in another thread.
+            # The conflict check and the search for similar events get clients of their own: the one of self.calendar may be busy in another thread.
             self.conflict_service = lambda: CalendarService(self._make_google_client)
 
             self.widget = FloatingWidget(icon)
@@ -105,6 +111,8 @@ def build_controller_class():
             self._create_finished.connect(self._on_create_finished, Qt.QueuedConnection)
             self._guests_harvested.connect(self._on_guests_harvested, Qt.QueuedConnection)
             self._conflicts_found.connect(self._on_conflicts_found, Qt.QueuedConnection)
+
+            self._similar_found.connect(self._on_similar_found, Qt.QueuedConnection)
 
             self.hotkeys = HotkeyManager(self)
             self.hotkeys.triggered.connect(self._on_hotkey)
@@ -186,6 +194,10 @@ def build_controller_class():
             self._settings = new
             self.widget.set_default_duration(new.default_duration_minutes)
             self._conflicts_checked = None
+            self._similar_id += 1
+            self._similar_checked = None
+            if not new.find_similar:
+                self.widget.set_similar({})
             if not new.check_conflicts:
                 self.widget.set_conflicts({}, [])
             self.tray.setToolTip(f"{config.APP_NAME} ({new.hotkey})")
@@ -233,6 +245,8 @@ def build_controller_class():
             self._nonce = uuid.uuid4().hex
             self._conflict_id += 1               # drop the answer of a check for the previous text
             self._conflicts_checked = None
+            self._similar_id += 1
+            self._similar_checked = None
             if result.ok:
                 self.widget.begin_parsing(result.text)
                 self.widget.set_google_status(*self._google_label())
@@ -269,6 +283,7 @@ def build_controller_class():
             for event in events:
                 apply_defaults(event, self._settings.default_duration_minutes, self._settings.reminder_minutes,
                                normalize_color(self._settings.default_color_id))
+            self._moved_from = {key: event.moved_from for key, event in enumerate(events)}
             self.widget.show_events(events)
             self._revalidate()
             if len(events) > 1:
@@ -333,7 +348,45 @@ def build_controller_class():
             from zoneinfo import ZoneInfo
             tz = ZoneInfo(self._settings.timezone)
             self.widget.set_conflicts({key: [describe_clash(c, tz) for c in found]
-                                       for key, found in report.clashes.items()}, report.unchecked)
+                                       for key, found in report.clashes.items()}, report.unchecked,
+                                      {key: [c.event_id for c in found] for key, found in report.clashes.items()})
+
+        # -- events with a similar name: maybe this is a new time for one of them ------------------------
+        def _find_similar(self) -> None:
+            if not (self._settings.find_similar and self._signed_in and self.widget.isVisible()) or self._creating:
+                return
+            items = [(key, event) for key, event, _, _ in self.widget.read_events()]
+            for key, event in items:
+                event.moved_from = self._moved_from.get(key)     # the form does not show it
+            wanted = [(key, event.title, event.date, event.start_time, event.end_time, event.last_date, event.is_all_day)
+                      for key, event in items]
+            if wanted == self._similar_checked:
+                return
+            self._similar_checked = wanted
+            self._similar_id += 1
+            threading.Thread(target=self._similar_worker, args=(self._similar_id, items, self._settings.timezone),
+                             daemon=True).start()
+
+        def _similar_worker(self, search_id: int, items, timezone: str) -> None:
+            try:
+                found = similar.find(self.conflict_service(), items, timezone)
+            except Exception as exc:  # noqa: BLE001 - a help only; never stop the user because of it
+                log.info("Search for similar events failed (%s)", type(exc).__name__)
+                found = None
+            self._similar_found.emit(search_id, found)
+
+        @Slot(int, object)
+        def _on_similar_found(self, search_id: int, found) -> None:
+            if search_id != self._similar_id or not self.widget.isVisible() or self._creating:
+                return
+            if found is None:
+                self._similar_checked = None         # try again after the next change
+                return
+            from zoneinfo import ZoneInfo
+            tz = ZoneInfo(self._settings.timezone)
+            self.widget.set_similar({key: [(m, describe_clash(m.event, tz)) for m in matches]
+                                     for key, matches in found.items()})
+            self.windows.keep_on_screen(self.widget)
 
         # -- Google Calendar ------------------------------------------------------
         def _make_google_client(self):
@@ -505,14 +558,15 @@ def build_controller_class():
             self._create_total, self._create_done_count = len(items), 0
             self.widget.show_creating()
             calendar_id = self.widget.calendar_id()
-            threading.Thread(target=self._create_worker, args=(items, calendar_id, self._nonce), daemon=True).start()
+            threading.Thread(target=self._create_worker, args=(items, calendar_id, self._nonce, self.widget.updates()),
+                             daemon=True).start()
 
-        def _create_worker(self, items, calendar_id: str, nonce: str) -> None:
+        def _create_worker(self, items, calendar_id: str, nonce: str, updates) -> None:
             try:
                 results = self.calendar.create_events(
                     items, calendar_id, nonce=nonce, timezone=self._settings.timezone,
                     default_duration_minutes=self._settings.default_duration_minutes,
-                    on_result=self._create_progress.emit)
+                    on_result=self._create_progress.emit, updates=updates)
             except (AuthError, DateParserError) as exc:     # raised before any event could be sent
                 from core.services.calendar_service import BatchResult
                 results = [BatchResult(key, error=str(exc), needs_signin=isinstance(exc, AuthError), attempted=False)
@@ -533,13 +587,14 @@ def build_controller_class():
         @Slot(object)
         def _on_create_finished(self, results) -> None:
             self._creating = False
-            rows, created_n, existed_n = [], 0, 0
+            rows, created_n, existed_n, moved_n = [], 0, 0, 0
             needs_signin = any(r.needs_signin for r in results)
             for r in results:
                 if r.created is not None:
-                    status = "exists" if r.created.already_existed else "created"
+                    status = "updated" if r.created.updated else "exists" if r.created.already_existed else "created"
                     created_n += status == "created"
                     existed_n += status == "exists"
+                    moved_n += status == "updated"
                     rows.append((r.key, status, "", r.created.html_link))
                     if status == "created":
                         event = self._creating_events.get(r.key)
@@ -548,29 +603,37 @@ def build_controller_class():
                 else:
                     rows.append((r.key, "failed" if r.attempted else "skipped", r.error, ""))
             failed = [r for r in results if r.created is None]
-            log.info("Calendar run finished: %d created, %d already existed, %d not created",
-                     created_n, existed_n, len(failed))
+            log.info("Calendar run finished: %d created, %d moved, %d already existed, %d not created",
+                     created_n, moved_n, existed_n, len(failed))
             if needs_signin:
                 self._signed_in = False
                 self._show_google_status()
             if self.widget.isVisible():
-                if failed and not created_n and not existed_n and len(results) == 1:
+                if failed and len(results) == 1:
                     self.widget.show_create_error(failed[0].error)       # same wording as a single event
                 else:
                     self.widget.show_create_results(rows)
-            if not failed:
+            if failed:
+                self._similar_checked = None         # an event to move may have changed: read it again
+                self._conflict_timer.start()
+                if not self.widget.isVisible():
+                    self._notify(failed[0].error or "Some events could not be created.", warn=True)
+            elif moved_n:
+                self._notify("Event moved in Google Calendar." if len(results) == 1
+                             else f"{created_n + existed_n} events added, {moved_n} moved in Google Calendar.")
+            else:
                 total = created_n + existed_n
                 self._notify("Event already existed; no duplicate created." if (total == 1 and existed_n)
                              else "Event added to Google Calendar." if total == 1
                              else f"{total} events added to Google Calendar.")
-            elif not self.widget.isVisible():
-                self._notify(failed[0].error or "Some events could not be created.", warn=True)
 
         @Slot()
         def _on_dismissed(self) -> None:
             self._request_id += 1  # drop any in-flight parse result
             self._conflict_id += 1
             self._conflicts_checked = None
+            self._similar_id += 1
+            self._similar_checked = None
             self.windows.restore_previous_focus()
 
     return Controller

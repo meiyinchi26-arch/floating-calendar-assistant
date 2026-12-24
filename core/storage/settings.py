@@ -22,6 +22,7 @@ class Settings:
     default_color_id: str = ""    # Google event colorId; "" = calendar default
     suggest_guests_from_calendar: bool = True   # read guests of recent events to improve suggestions
     check_conflicts: bool = True   # point out events in the user's calendars that overlap the new ones
+    find_similar: bool = True      # point out events with a similar name, to move them instead of adding a second one
 
     @classmethod
     def load(cls: type[S], path: Path) -> S:

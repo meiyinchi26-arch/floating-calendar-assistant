@@ -25,6 +25,22 @@ If the selected text contains a timetable (lines such as `0900 會議開始`, `1
   button again to send only the rest. Events already created are never duplicated.
 - At most 30 events are taken from one capture.
 
+## When a meeting was moved
+Notices such as `管理會議由 12/29 14:00 改到 12/30 10:00` or `原時間：... 新時間：...` give the new time; the old one is not
+taken for a second day. If your calendar already has an event with a similar name within about a month of the new date,
+the window shows it and asks whether it was moved:
+- **Create a new event** (the default) leaves the existing one alone.
+- **Move ...** changes the time of the existing event, and its location if one is filled in. Its title, details, guests,
+  reminder and color stay. If the text has no end time, the event keeps its length. The button becomes **Update event**;
+  nothing changes before you press it.
+- If the event has guests, you choose whether Google e-mails them about the change.
+- Of a repeating event only that one occurrence is moved.
+- Events someone else organizes are pointed out, but only they can move them.
+- If the event was changed in Google Calendar in the meantime, it is left as it is and shown again for you to check.
+
+Names must be alike: `第3次` and `第4次` are different meetings, and a bare `會議` matches only `會議`.
+Switch this off with **Offer to move an event with a similar name** in Settings.
+
 ## Tray menu
 - **Settings...** hotkey, time zone, default duration and reminder, guest suggestions, start with Windows.
 - **Sign in / Sign out of Google**

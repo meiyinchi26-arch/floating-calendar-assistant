@@ -30,11 +30,12 @@ class HttpError(Exception):
 class _Request:
     def __init__(self, token: str, method: str, path: str, params: dict[str, Any], body: Optional[dict] = None) -> None:
         self._token, self._method, self._path, self._params, self._body = token, method, path, params, body
+        self.headers: dict[str, str] = {}          # more headers to send, as with Google's own library
 
     def execute(self) -> dict:
         query = urllib.parse.urlencode({k: str(v).lower() if isinstance(v, bool) else v
                                         for k, v in self._params.items() if v is not None})
-        headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
+        headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json", **self.headers}
         data = None
         if self._body is not None:
             data = json.dumps(self._body).encode("utf-8")
@@ -61,6 +62,9 @@ class _Events:
 
     def insert(self, *, calendarId: str, body: dict, **params: Any) -> _Request:  # noqa: N803 (Google's names)
         return _Request(self._token, "POST", f"/calendars/{_quote(calendarId)}/events", params, body)
+
+    def patch(self, *, calendarId: str, eventId: str, body: dict, **params: Any) -> _Request:  # noqa: N803
+        return _Request(self._token, "PATCH", f"/calendars/{_quote(calendarId)}/events/{_quote(eventId)}", params, body)
 
     def get(self, *, calendarId: str, eventId: str, **params: Any) -> _Request:  # noqa: N803
         return _Request(self._token, "GET", f"/calendars/{_quote(calendarId)}/events/{_quote(eventId)}", params)

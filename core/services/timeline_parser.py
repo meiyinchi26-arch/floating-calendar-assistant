@@ -20,7 +20,7 @@ from typing import Optional
 
 from core import config
 from core.models.calendar_event import CalendarEvent
-from core.services import date_parser, event_parser, form_parser, location_parser, time_parser
+from core.services import date_parser, event_parser, form_parser, location_parser, reschedule, time_parser
 from core.services.text_preprocessor import mask_spans, normalize
 
 _BULLET = re.compile(r"^\s*(?:[-•*·・>►▶■□◆◇→]|[①-⑳]|\(?\d{1,2}[.)、）]\)?)\s+")
@@ -168,6 +168,17 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     text = text[: config.MAX_SELECTION_CHARS]
     if not normalize(text):
         return []
+    text, moves = reschedule.read(text, now)          # "由 12/29 改到 12/30": only the new time is left
+    events = _parse_events(text, now)
+    for move in moves:
+        for ev in events:
+            if ev.moved_from is None and (len(events) == 1 or (ev.date, ev.start_time) == (move.new_date, move.new_start)):
+                ev.moved_from = (move.old_date, move.old_start)
+                break
+    return events
+
+
+def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     form = form_parser.parse_form(text, now)          # "場次名稱 / 2027 Chosen Festival / 場次日期 / ..."
     if form:
         return form
