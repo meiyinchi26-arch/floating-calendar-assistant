@@ -64,6 +64,13 @@ def _labeled(pattern: re.Pattern, text: str, max_len: int) -> Optional[LocationM
         cut = _LABEL_STOP.search(raw)
         if cut:
             raw = raw[:cut.start()]
+        # A separate request or event title can follow a comma without a label.
+        # Check the suffix so that place names such as 三樓演講廳 stay intact.
+        for part in re.finditer(r"[,，]([^,，]*)", raw):
+            clause = part[1].strip()
+            if clause.startswith(("請", "敬請", "麻煩")) or clause.endswith(lexicon.EVENT_KEYWORDS_ZH):
+                raw = raw[:part.start()]
+                break
     loc = raw.strip().strip(_QUOTES).rstrip(".。 ").strip(_QUOTES)
     if not 2 <= len(loc) <= max_len:
         return None

@@ -48,3 +48,15 @@ def test_room_and_hhmm_fields_stay_separate(now, text, title, room, start, end):
     apply_defaults(event, 60, 10)
     assert (event.title, event.location, event.start_time, event.end_time) == (title, room, start, end)
     assert not event.warnings
+
+
+@pytest.mark.parametrize("text,title,location", [
+    ("12/30 地點：市府大樓，例會 10:00", "例會", "市府大樓"),
+    ("12/30 地點：市府大樓, 東棟, 進度會議 10:00", "進度會議", "市府大樓, 東棟"),
+    ("明天 排練，地點：市立劇院，請準時到場 10:00", "排練", "市立劇院"),
+    ("12/30 季度報告，地點：學生活動中心，三樓演講廳，請勿飲食，時間：10:00", "季度報告", "學生活動中心,三樓演講廳"),
+    ("12/30 地點：市府大樓, 會議室 205, 時間：10:00，標案討論", "標案討論", "市府大樓, 會議室 205"),
+])
+def test_venue_detail_vs_separate_clause(now, text, title, location):
+    event, = parse_capture(text, now, 60)
+    assert (event.title, event.location, event.start_time) == (title, location, dt.time(10))
