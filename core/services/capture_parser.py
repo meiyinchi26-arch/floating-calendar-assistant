@@ -18,19 +18,27 @@ _METADATA = re.compile(
     r"^(?:發文日期|發文字號|檔號|頁次|頁碼|(?:報表|文件)?(?:產生|列印|更新)時間|"
     r"printed (?:on|at)|generated (?:on|at)|page\b)\s*[:\d ]", re.I)
 _NEGATED = re.compile(
-    r"^(?:的)?(?:不用|無須|不必|不再|取消|暫停|停辦|停課|停開|沒有安排)|"
-    r"(?:會議|課程|活動|預約|約會|聚餐|例會|講座|面談)(?:已經?|臨時)?(?:取消|暫停|停辦)|"
+    r"^(?:的)?(?:不用|無須|不必|不再|沒有安排)|"
+    r"^(?:的)?(?:取消|暫停|停辦|停課|停開)(?:的)?(?:會議|開會|課程|上課|活動|預約|約會|聚餐|例會|講座|面談)?$|"
+    r"(?:會議|課程|活動|預約|約會|聚餐|例會|講座|面談)(?:已經?|臨時)?(?:取消|暫停|停辦)(?:了|囉|辦理|一次)*$|"
     r"^(?:no (?:meetings?|appointments?|events?)\b|cancel(?:l)?ed\b)|"
     r"\b(?:meeting|appointment|event)\s+(?:is |was |has been )?cancel(?:l)?ed\b", re.I)
+# "取消訂單說明會" is an event, "取消管理會議" is not: with a clock it is kept for the user to decide.
+_MAYBE_CANCELLED = re.compile(r"取消|停辦|停課|停開")
+# Remarks about a day. Anything else on a day is kept: a wrong draft is closed quickly, a lost one is not noticed.
+_CHATTER = re.compile(r"嗎|呢|吧|[?？]|^(?:的|會|是|有點|好(?![幾市])|很|真|太|要不要|不要)|很|好[冷熱累忙棒美香吃笑]|下雨|寒流|天氣|颱風|氣溫"
+                      r"|已經|了$|^(?:it|is|was|will|the)\b", re.I)
 _TENTATIVE = re.compile(r"^(?:先)?(暫[定訂])(?:於|在)?|[(（]?(?:先)?(暫[定訂])[)）]?$")
 _OPEN_INVITATION = re.compile(r"(?:找|挑|選|擇|約)(?:個?時間|一?天|個?日子|個?空檔)|改天|另約|再約")
 _DEADLINE_TASK = re.compile(r"截止|期限|繳交|交件|交付|交報告|提交|送件|完成|繳費|繳款|寄出|報名|回覆|到期|結案")
 _TASK = re.compile(r"提醒|記得|出門|送件|寄出|繳費|取件|拿|買|接人|搭車|還書|赴約|繳款|搬家|接機|訂位|領取|運動|健身|上班|下班|值班")
 
 
-def _actionable(event: CalendarEvent) -> bool:
+def _actionable(event: CalendarEvent, today: dt.date, alone: bool) -> bool:
     title = normalize(event.title)
-    if not title or _NEGATED.search(title):
+    if not title:       # "12/30 14:00": the user adds the title
+        return alone and event.date is not None and event.start_time is not None and not event.date_period
+    if _NEGATED.search(title):
         return False
     # Preserve a real deadline, but never schedule an invitation on an arbitrary
     # representative day selected by the lower-level date parser.
@@ -45,11 +53,27 @@ def _actionable(event: CalendarEvent) -> bool:
         return True
     if "start_time" in event.ambiguous_fields and lexicon.has_event_keyword(title):
         return True
-    # Without a clock, require an event or task cue. A calendar date alone is weak
-    # evidence: chat, minutes, reference numbers and weather often contain dates.
+    # Without a clock: a named day with something on it, unless it reads like a remark about that day.
     if event.date is None or re.search(r"(?:會議紀錄|會議記錄|議事錄).*(?:已|寄出|送達)", title):
         return False
-    return lexicon.has_event_keyword(title) or bool(_TASK.search(title))
+    if _MAYBE_CANCELLED.search(title):
+        return False
+    if lexicon.has_event_keyword(title) or _TASK.search(title):
+        return True
+    return event.date >= today and bool(re.search(r"[^\W\d_]{2}", title)) and not _CHATTER.search(title)
+
+
+def _check_cancelled(event: CalendarEvent) -> None:
+    if _MAYBE_CANCELLED.search(event.title):
+        event.ambiguous_fields.add("title")
+        event.warnings.append("The text mentions a cancellation. Please check that this event takes place.")
+        event_parser.finalize(event)
+
+
+def _is_metadata(line: str) -> bool:
+    line = normalize(line)
+    # "更新時間：12/30 14:00 管理會議" gives a new time; the bare label is a timestamp.
+    return bool(_METADATA.match(line)) and not (line.startswith("更新時間") and lexicon.has_event_keyword(line))
 
 
 def _tentative_date(event: CalendarEvent) -> None:
@@ -96,34 +120,45 @@ def _rollover(event: CalendarEvent, minutes: int) -> None:
 
 
 def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
-                  warnings: list[str] | None = None) -> list[CalendarEvent]:
+                  warnings: list[str] | None = None, skipped: list[str] | None = None) -> list[CalendarEvent]:
     """Read a selection before the controller applies its settings and validates the drafts.
 
     An unattached boundary is a selection warning even when there are no events to carry it.
     Raw timeline users can still inspect the original unmatched candidates.
+    ``skipped`` receives the titles that were not taken for events.
     """
     notices = []
     lines = []
     for line in text[:config.MAX_SELECTION_CHARS].splitlines():
-        if _METADATA.match(normalize(line)):
+        if _is_metadata(line):
             continue
         if timeline_parser.is_end_marker(line):
             notices.append("An end marker without a time was skipped.")
         else:
             lines.append(line)
 
-    drafts = []
-    for event in timeline_parser.parse_events("\n".join(lines), now):
+    drafts, left_out = [], []
+    found = timeline_parser.parse_events("\n".join(lines), now)
+    for event in found:
         # A matched boundary has already been absorbed by its start.
         if timeline_parser.is_end_marker(event.title):
             at = event.start_time.strftime(" at %H:%M") if event.start_time else ""
             notices.append(f"End marker{at} has no matching start. No event was added for it.")
-        elif _actionable(event):
+        elif not _actionable(event, now.date(), len(found) == 1):
+            if event.title:
+                left_out.append(event.title)
+        else:
+            _check_cancelled(event)
             _tentative_date(event)
             _location_choices(event)
             _rollover(event, duration_minutes)
             drafts.append(event)
 
+    if skipped is not None:
+        skipped.extend(left_out)
+    if left_out and drafts:
+        drafts[0].warnings.append("Not taken for an event: " + "; ".join(f"“{title}”" for title in left_out[:3])
+                                  + (f" and {len(left_out) - 3} more" if len(left_out) > 3 else ""))
     if notices:
         if warnings is not None:
             warnings.extend(notices)

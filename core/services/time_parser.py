@@ -458,7 +458,7 @@ def find_time(text: str, default_period: Optional[str] = None, *, allow_noon: bo
     result.warnings.extend(hhmm_warnings)
     if not found:
         if allow_noon:
-            noon = re.search(r"中午(?!\s*(?:前|後|以前|以後|左右|[0-9零一二三四五六七八九十兩]))", text)
+            noon = re.search(r"中午(?!\s*(?:休息|午休|用餐|吃飯)?\s*(?:之前|之後|前|後|以前|以後|左右|[0-9零一二三四五六七八九十兩]))", text)
             if noon:
                 result.start, result.text = dt.time(12), noon.group()
                 result.spans.append(noon.span())

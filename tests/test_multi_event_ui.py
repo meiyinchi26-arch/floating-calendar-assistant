@@ -399,3 +399,9 @@ def test_map_button_opens_the_place_in_google_maps(widget):
     assert not widget.preview.map_button.isEnabled()
     widget.preview.location.setText("台北 101")
     assert widget.preview.map_button.isEnabled()
+
+
+def test_flow_says_why_the_form_is_empty(controller, app):
+    capture(controller, app, "12/30 14:00 會議取消")
+    note = controller.widget.preview.note
+    assert "No event was recognized" in note.text() and "會議取消" in note.text() and note.isVisibleTo(controller.widget)
