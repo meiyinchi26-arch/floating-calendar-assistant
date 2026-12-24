@@ -50,7 +50,7 @@ def _starts_with_time_or_date(piece: str, now: dt.datetime) -> bool:
 def _probe(line: str, now: dt.datetime):
     dm = date_parser.find_date(line, now)
     work = mask_spans(line, dm.spans)
-    tm = time_parser.find_time(work, dm.period_hint)
+    tm = time_parser.find_time(work, dm.period_hint, allow_noon=True)
     return dm, work, tm
 
 
@@ -97,7 +97,7 @@ def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
     out, start = [], 0
     for m in _DIGITAL_TIME_AHEAD.finditer(piece):
         head, tail = piece[start:m.start()], piece[m.end():]
-        if _RANGE_CONNECTOR_END.search(head.rstrip()):
+        if _RANGE_CONNECTOR_END.search(head.rstrip()) or (tail[:4].isdigit() and time_parser.follows_code_label(head)):
             continue
         if _is_timed_text(head, now) and _is_timed_text(tail, now, time_first=True):
             out.append(head)
@@ -270,7 +270,7 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
 
     for idx, (raw_line, line, blank_before, is_item) in enumerate(lines):
         if is_item:
-            ev = event_parser.parse_event(line, now)
+            ev = event_parser.parse_event(line, now, agenda_item=True)
             ev.source_text = raw_line
             if ev.date is None and current_date is not None:
                 ev.date = current_date

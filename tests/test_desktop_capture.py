@@ -34,3 +34,14 @@ def test_overnight_inherits_agenda_date(now):
 def test_reversed_daytime_range_is_not_automatic_overnight(now):
     event, = parse_capture("12/31 15:00-13:00 進度會議", now)
     assert event.end_date is None and event.warnings
+
+
+def test_room_code_in_the_middle_of_a_timed_line_is_not_a_second_meeting(now):
+    event, = parse_capture("12月24日(四)14:00在會議室 1030 召開專案會議", now)
+    assert (event.title, event.location, event.start_time) == ("專案會議", "會議室 1030", dt.time(14))
+
+
+def test_noon_in_the_middle_of_an_agenda(now):
+    events = parse_capture("下週三\n10:00 安全會議\n中午聚餐\n14:00 簡報", now)
+    assert [e.start_time for e in events] == [dt.time(10), dt.time(12), dt.time(14)]
+    assert events[1].title == "聚餐" and events[1].date == dt.date(2026, 11, 25)

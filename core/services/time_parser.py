@@ -244,6 +244,11 @@ def _looks_like_year(token: str) -> bool:
     return token.startswith("20") and int(token[2:]) % 5 != 0
 
 
+def follows_code_label(prefix: str) -> bool:
+    """Keep the room/code context even when deciding where to split a line."""
+    return bool(_NEG_BEFORE.search(prefix))
+
+
 def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = None) -> str:
     """Classify a four-digit token: 'neg' (a code/quantity), 'at' (after 在/於), 'pos', or 'unsure'."""
     line_begin = text.rfind("\n", 0, start) + 1
@@ -251,7 +256,7 @@ def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = N
     tail_start = second_end if second_end is not None else end
     line_end = text.find("\n", tail_start)
     after_line = text[tail_start:(line_end if line_end != -1 else len(text))]
-    if _NEG_BEFORE.search(before) or _NEG_AFTER.match(after_line):
+    if follows_code_label(before) or _NEG_AFTER.match(after_line):
         return "neg"
     if _STRONG_BEFORE.search(before):
         return "strong"
@@ -412,7 +417,7 @@ def _handle(kind: str, m: re.Match, default_period: Optional[str]):
     return (_clock(r[0], t.m), None, r[1], [], r[2]) if r and _clock(r[0], t.m) else None
 
 
-def find_time(text: str, default_period: Optional[str] = None) -> TimeMatch:
+def find_time(text: str, default_period: Optional[str] = None, *, allow_noon: bool = False) -> TimeMatch:
     """Find the event time in (normalized, date-masked) ``text``.
 
     ``default_period`` ("night"/"morning") comes from words like 今晚 / tonight and disambiguates bare hours.
@@ -432,6 +437,11 @@ def find_time(text: str, default_period: Optional[str] = None) -> TimeMatch:
     result = TimeMatch()
     result.warnings.extend(hhmm_warnings)
     if not found:
+        if allow_noon:
+            noon = re.search(r"中午(?!\s*(?:前|後|以前|以後|左右|[0-9零一二三四五六七八九十兩]))", text)
+            if noon:
+                result.start, result.text = dt.time(12), noon.group()
+                result.spans.append(noon.span())
         return result
     for span, _, _, _ in found:
         result.spans.append(span)

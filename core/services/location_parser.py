@@ -146,8 +146,9 @@ def _room_code(text: str) -> Optional[LocationMatch]:
     """Numeric room codes are places, not times: the time parser already declined them (e.g. 0900 before 會議室)."""
     m = _ROOM_THEN_CODE.search(text)
     if m:
-        return LocationMatch(f"{re.sub(r'\s+', ' ', m.group('pre'))} {m.group('code')}",
-                             (m.start(), m.end()))
+        preceded = re.search(r"(?:位於|在|於)\s*$", text[:m.start()])
+        start = preceded.start() if preceded else m.start()
+        return LocationMatch(f"{re.sub(r'\s+', ' ', m.group('pre'))} {m.group('code')}", (start, m.end()))
     m = _CODE_THEN_ROOM.search(text)
     if m:
         preceded = re.search(r"(?:在|於|位於)\s*$", text[:m.start()])

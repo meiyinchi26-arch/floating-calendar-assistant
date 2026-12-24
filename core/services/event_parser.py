@@ -120,7 +120,7 @@ def _headline(text: str, normalized: str, work: str) -> Optional[tuple[tuple[int
     return (0, end), line, (written if normalize(written) == line else line)
 
 
-def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
+def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> CalendarEvent:
     """Extract an event from selected text. ``now`` must be timezone-aware (Asia/Taipei by default)."""
     work = normalize(text[: config.MAX_SELECTION_CHARS])
     normalized = work
@@ -142,11 +142,8 @@ def parse_event(text: str, now: dt.datetime) -> CalendarEvent:
         work = mask_spans(work, [all_day.span()])
     period_all_day = False
 
-    times = time_parser.find_time(work, dates.period_hint)
-    if dates.date and not times.start and not all_day:
-        noon = re.search(r"中午(?!\s*(?:前|後|以前|以後|左右|[0-9零一二三四五六七八九十兩]))", work)
-        if noon:
-            times = time_parser.TimeMatch(start=dt.time(12), spans=[noon.span()], text=noon.group())
+    times = time_parser.find_time(work, dates.period_hint,
+                                  allow_noon=not all_day and (agenda_item or dates.date is not None))
     several_days_all_day = False
     daily_hours = ""
     if dates.end_date and not all_day:

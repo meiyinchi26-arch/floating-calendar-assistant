@@ -137,6 +137,7 @@ def extract_title(remaining: str) -> TitleResult:
         extras.insert(0, title_clause[split.end():])
         title_clause = title_clause[:split.start()]
     title_clause = clean_name(clean_clause(title_clause))
+    title_clause = re.sub(r"^召開(?=.{1,30}(?:會議|例會|座談會|說明會))", "", title_clause)
 
     reliable = lexicon.has_event_keyword(title_clause)
     if not reliable and not _reliable_guess(title_clause):
