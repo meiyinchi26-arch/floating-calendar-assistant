@@ -22,6 +22,8 @@ def test_published_room_case(case_id):
     ("地點:行政大樓, 東棟", "行政大樓, 東棟", ""),
     ("Location: The Clock, Time Square", "The Clock, Time Square", ""),
     ("地點:「南館, 展示廳」,會議時間:15:00", "南館, 展示廳", ",會議時間:15:00"),
+    ("Location：南棟，Meeting time：09:15", "南棟", "，Meeting time：09:15"),
+    ('場地:「A, Time: Lab」,日期:12/03', "A, Time: Lab", ",日期:12/03"),
     ("地點:市府大樓,      ", "市府大樓", ",      "),
 ])
 def test_delimiter_does_not_consume_the_next_field(field, expected, remaining):

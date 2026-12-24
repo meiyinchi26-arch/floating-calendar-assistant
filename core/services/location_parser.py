@@ -12,13 +12,14 @@ from typing import Optional
 
 from core.services import lexicon
 
-_ZH_LABEL_STOP = re.compile(r"\s{2,}|\s+(?:日期|時間|時段|主題|議題|備註|說明|date|time|subject|topic|notes?)\s*[:]", re.I)
-_EN_LABEL_STOP = re.compile(r"\s{2,}|\s+(?:date|time|when|subject|topic|agenda|notes?)\s*:", re.I)
+# Commas can belong to addresses. Cut before a new field or a masked trailing value.
+_LABEL_STOP = re.compile(
+    r"[,，]\s*$|\s{2,}|(?:[,，]\s*|\s+)(?=" + lexicon.LABEL_RE.pattern + ")", re.I)
 _ZH_LABELED = re.compile(
     r"(?:集合地點|會議地點|活動地點|開會地點|地點|地址|場地)\s*"
-    r"(?:(?:更正|修正|更改|改|變更|調整|異動)(?:為|成|到)|為|是|在|[:])?\s*[:]?\s*(?P<loc>[^\n，。；;]+)")
+    r"(?:(?:更正|修正|更改|改|變更|調整|異動)(?:為|成|到)|為|是|在)?\s*[:：]?\s*(?P<loc>[^\n。；;]+)")
 _QUOTES = "「」『』\"“”'‘’"
-_EN_LABELED = re.compile(r"(?<![\w])(?:location|venue|address|place|where)\s*:\s*(?P<loc>[^\n;]+)", re.I)
+_EN_LABELED = re.compile(r"(?<![\w])(?:location|venue|address|place|where)\s*[:：]\s*(?P<loc>[^\n。；;]+)", re.I)
 _ZH_PREP = re.compile(r"(?<![現正存所不實自仍尚好還就])[在於]")
 _ZH_CHUNK = re.compile(r"[^\s,，。;；、:!！?？()（）]+")
 _EN_PREP = re.compile(r"(?:(?<![\w])(?:at|in|near)\s+|@\s*)(?P<rest>[^\n,.;:!?()]+)", re.I)
@@ -48,7 +49,7 @@ def _zh_place_phrase(cand: str) -> Optional[str]:
     return None
 
 
-def _labeled(pattern: re.Pattern, stop: re.Pattern, text: str, max_len: int) -> Optional[LocationMatch]:
+def _labeled(pattern: re.Pattern, text: str, max_len: int) -> Optional[LocationMatch]:
     m = pattern.search(text)
     if not m:
         return None
@@ -60,8 +61,9 @@ def _labeled(pattern: re.Pattern, stop: re.Pattern, text: str, max_len: int) -> 
         bracket = re.search(r"\s*[(（\[]", raw)    # a trailing parenthetical is a side note
         if bracket and bracket.start() > 0:
             raw = raw[:bracket.start()]
-    cut = stop.search(raw)
-    raw = raw[:cut.start()] if cut else raw
+        cut = _LABEL_STOP.search(raw)
+        if cut:
+            raw = raw[:cut.start()]
     loc = raw.strip().strip(_QUOTES).rstrip(".。 ").strip(_QUOTES)
     if not 2 <= len(loc) <= max_len:
         return None
@@ -228,8 +230,8 @@ def find_place_line(text: str, skip: Optional[tuple[int, int]] = None) -> Locati
 
 def find_location(text: str) -> LocationMatch:
     """Return the location phrase and the span (keyword included) to remove from the title text."""
-    return (_labeled(_ZH_LABELED, _ZH_LABEL_STOP, text, 60)
-            or _labeled(_EN_LABELED, _EN_LABEL_STOP, text, 100)
+    return (_labeled(_ZH_LABELED, text, 60)
+            or _labeled(_EN_LABELED, text, 100)
             or _unit_room(text)
             or _room_code(text)
             or _zh_preposition(text)
