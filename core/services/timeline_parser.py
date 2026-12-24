@@ -138,6 +138,11 @@ def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
     return out
 
 
+def is_end_marker(text: str) -> bool:
+    """An end marker without a topic. A named activity such as 結束報告 is not a marker."""
+    return bool(_END_MARK.fullmatch(_BULLET.sub("", normalize(text), count=1).strip(" ,。.!:;")))
+
+
 def _topic_of(title: str) -> str:
     t = _END_MARK.sub("", _START_MARK.sub("", title))
     t = _FILLER_START.sub("", t)
