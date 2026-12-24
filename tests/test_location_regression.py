@@ -1,0 +1,30 @@
+"""Previously published blind failures are now strict per-case regressions."""
+import pytest
+
+from core.services.location_parser import find_location
+from tests.test_parser_tw import DATA, evaluate
+
+
+@pytest.mark.parametrize("case_id", [f"TW{i:03}" for i in range(78, 85)])
+def test_published_room_case(case_id):
+    row, = (case for case in DATA["cases"] if case["id"] == case_id)
+    assert not row["ambiguity"] and row["event_count"] == 1
+    assert evaluate(row) == {}
+
+
+@pytest.mark.parametrize("field,expected,remaining", [
+    ("地點:0115,時間:13:10", "0115", ",時間:13:10"),
+    ("會議地點：南棟， 日期：12/27", "南棟", "， 日期：12/27"),
+    ("場地:圖書館, B1,議題:採購", "圖書館, B1", ",議題:採購"),
+    ("地址:24 River Road, Taipei, Time: 15:15", "24 River Road, Taipei", ", Time: 15:15"),
+    ("Where: Tower B, Room 07,備註：請帶證件", "Tower B, Room 07", ",備註：請帶證件"),
+    ("Venue: Studio C, Level 2,When: tomorrow", "Studio C, Level 2", ",When: tomorrow"),
+    ("地點:行政大樓, 東棟", "行政大樓, 東棟", ""),
+    ("Location: The Clock, Time Square", "The Clock, Time Square", ""),
+    ("地點:「南館, 展示廳」,會議時間:15:00", "南館, 展示廳", ",會議時間:15:00"),
+    ("地點:市府大樓,      ", "市府大樓", ",      "),
+])
+def test_delimiter_does_not_consume_the_next_field(field, expected, remaining):
+    match = find_location(field)
+    assert match.location == expected
+    assert match.span is not None and field[match.span[1]:] == remaining
