@@ -3,12 +3,39 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 
 from core import config
 from core.models.calendar_event import CalendarEvent
-from core.services import timeline_parser
+from core.services import lexicon, timeline_parser
+from core.services.text_preprocessor import normalize
 
 log = logging.getLogger(__name__)
+
+
+# A timestamp printed on a document describes the file, not the appointment.
+_METADATA = re.compile(
+    r"^(?:發文日期|發文字號|檔號|頁次|頁碼|(?:報表|文件)?(?:產生|列印|更新)時間|"
+    r"printed (?:on|at)|generated (?:on|at)|page\b)\s*[:\d ]", re.I)
+_NEGATED = re.compile(
+    r"^(?:的)?(?:不用|無須|不必|不再|取消|暫停|停辦|停課|停開|沒有安排)|"
+    r"(?:會議|課程|活動|預約|約會|聚餐|例會|講座|面談)(?:已經?|臨時)?(?:取消|暫停|停辦)|"
+    r"^(?:no (?:meetings?|appointments?|events?)\b|cancel(?:l)?ed\b)|"
+    r"\b(?:meeting|appointment|event)\s+(?:is |was |has been )?cancel(?:l)?ed\b", re.I)
+_TASK = re.compile(r"提醒|記得|出門|送件|寄出|繳費|取件|拿|買|接人|搭車|還書|赴約|繳款|搬家|接機|訂位|領取|運動|健身|上班|下班|值班")
+
+
+def _actionable(event: CalendarEvent) -> bool:
+    title = normalize(event.title)
+    if not title or _NEGATED.search(title):
+        return False
+    if event.start_time is not None or event.is_all_day:
+        return True
+    # Without a clock, require an event or task cue. A calendar date alone is weak
+    # evidence: chat, minutes, reference numbers and weather often contain dates.
+    if event.date is None or re.search(r"(?:會議紀錄|會議記錄|議事錄).*(?:已|寄出|送達)", title):
+        return False
+    return lexicon.has_event_keyword(title) or bool(_TASK.search(title))
 
 
 def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
@@ -21,6 +48,8 @@ def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
     notices = []
     lines = []
     for line in text[:config.MAX_SELECTION_CHARS].splitlines():
+        if _METADATA.match(normalize(line)):
+            continue
         if timeline_parser.is_end_marker(line):
             notices.append("An end marker without a time was skipped.")
         else:
@@ -32,7 +61,7 @@ def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
         if timeline_parser.is_end_marker(event.title):
             at = event.start_time.strftime(" at %H:%M") if event.start_time else ""
             notices.append(f"End marker{at} has no matching start. No event was added for it.")
-        else:
+        elif _actionable(event):
             drafts.append(event)
 
     if notices:
