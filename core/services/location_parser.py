@@ -17,7 +17,7 @@ _LABEL_STOP = re.compile(
     r"[,，]\s*$|\s{2,}|(?:[,，]\s*|\s+)(?=" + lexicon.LABEL_RE.pattern + ")", re.I)
 _ZH_LABELED = re.compile(
     r"(?:集合地點|會議地點|活動地點|開會地點|地點|地址|場地)\s*"
-    r"(?:(?:更正|修正|更改|改|變更|調整|異動)(?:為|成|到)|為|是|在)?\s*[:：]?\s*(?P<loc>[^\n。；;]+)")
+    r"(?:(?:更正|修正|更改|改|變更|調整|異動)(?:為|成|到)|(?:(?:都|皆|均|一律|統一|同樣|也)(?=\s*(?:為|是|在|[:：\d]))\s*)?(?:為|是|在)?)?\s*[:：]?\s*(?P<loc>[^\n。；;]+)")
 _QUOTES = "「」『』\"“”'‘’"
 _EN_LABELED = re.compile(r"(?<![\w])(?:location|venue|address|place|where)\s*[:：]\s*(?P<loc>[^\n。；;]+)", re.I)
 _ZH_PREP = re.compile(r"(?<![現正存所不實自仍尚好還就])[在於]")

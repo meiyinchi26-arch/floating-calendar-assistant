@@ -29,7 +29,11 @@ _SPLIT_AT = re.compile(r"[,;；。]\s*")
 _START_MARK = re.compile(r"開始|起始|開場|kick-?off|starts?\b|begins?\b", re.I)
 _END_MARK = re.compile(r"結束|散會|完畢|收工|閉幕|ends?\b|finish(?:es|ed)?\b|wrap[- ]?up", re.I)
 _FILLER_START = re.compile(r"^(?:要去|去|記得|提醒我|請)\s*")
-_LABEL_LINE = re.compile(r"^\s*(?:集合地點|會議地點|活動地點|開會地點|地點|地址|場地|location|venue|address)\s*[:：為是在]", re.I)
+_LABEL_LINE = re.compile(r"^\s*(?:集合地點|會議地點|活動地點|開會地點|地點|地址|場地|location|venue|address)\s*(?:(?:都|皆|均|一律|統一|同樣|也)\s*)?[:：為是在]", re.I)
+# "地點都在 62504": the place of every event in the text.
+_SHARED_PLACE = re.compile(r"^\s*(?:(?:集合|會議|活動|開會)?地點|地址|場地)\s*(?:都|皆|均|一律|統一|同樣)")
+_NOT_A_NAME = re.compile(r"[,，。;；:：?？!！]|(?:時間|日期|時段|期限|截止|回覆)\s*$")
+_ONLY_A_MARK = re.compile(r"\W*(?:開始|起始|開場|結束|散會|完畢|start|end)\W*", re.I)
 
 
 @dataclass
@@ -64,6 +68,22 @@ def _leads_with_time(work: str, tm: time_parser.TimeMatch) -> bool:
     if tm.start is None or not tm.spans:
         return False
     return bool(_LEADING_JUNK.match(work[:min(s for s, _ in tm.spans)]))
+
+
+def _is_named_first(line: str, now: dt.datetime) -> bool:
+    """"管理會議 11:00-12:00": a name with its time at the end of the line."""
+    _, work, tm = _probe(line, now)
+    if tm.start is None or not tm.spans or _leads_with_time(work, tm):
+        return False
+    name = work[:min(s for s, _ in tm.spans)].strip()
+    return (not _LETTER.search(work[max(e for _, e in tm.spans):]) and 2 <= len(name) <= 30
+            and len(_LETTER.findall(name)) >= 2 and not _NOT_A_NAME.search(name) and not _ONLY_A_MARK.fullmatch(name))
+
+
+def _is_remark(line: str, dm: date_parser.DateMatch) -> bool:
+    """"經今天再跟老師確認，...": a sentence that mentions a day is not the heading of a new day."""
+    before = line[:min((s for s, _ in dm.spans), default=0)]
+    return bool(_LETTER.search(before)) and bool(re.search(r"[,，。;；]", line)) and len(line) > 15
 
 
 def _leading_date_and_time(line: str, now: dt.datetime) -> bool:
@@ -276,6 +296,9 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     for raw_line, blank_before, was_split in _segment(text, now):
         line = _BULLET.sub("", raw_line, count=1)
         lines.append((raw_line, line, blank_before, was_split or _is_item(line, now)))
+    named = [_is_named_first(line, now) for _, line, _, _ in lines]
+    if sum(named) >= 2:                               # one such line alone is a meeting with its notes
+        lines = [(raw, line, blank, is_item or n) for (raw, line, blank, is_item), n in zip(lines, named)]
     if sum(is_item for *_, is_item in lines) < 2:
         event = event_parser.parse_event(text, now)
         # A single meeting bypasses _attach_locations. Use the same confirmation
@@ -308,6 +331,7 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     current_date: Optional[dt.date] = None
     current_flag = ""          # "" (explicit), or a note when the date was inherited / ambiguous
     group = 0
+    shared_place = ""
     last_item: Optional[_Item] = None
     last_was_item = False
 
@@ -338,7 +362,7 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
 
         dm = date_parser.find_date(line, now)
         rest = mask_spans(line, dm.spans).strip(" \t-:：,，、()（）[]【】")
-        if dm.date is not None and not time_parser.find_time(mask_spans(line, dm.spans), dm.period_hint).start:
+        if dm.date is not None and not _is_remark(line, dm) and not time_parser.find_time(mask_spans(line, dm.spans), dm.period_hint).start:
             group += 1
             current_date = dm.date
             current_flag = (f"The date “{dm.text}” was ambiguous: " + " ".join(dm.warnings)) if dm.ambiguous else ""
@@ -347,6 +371,10 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
             last_was_item = False
             continue
         loc = _is_location_line(line)
+        if loc and _SHARED_PLACE.match(line):
+            shared_place = loc.location
+            last_was_item = False
+            continue
         if loc:
             locations.append((group, loc.location, blank_before or not last_was_item,
                               last_item if last_was_item else None, bool(_LABEL_LINE.match(line))))
@@ -357,6 +385,8 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
 
     events = _pair_boundaries(items)
     _attach_locations(items, locations)
+    for ev in events:
+        ev.location = ev.location or shared_place
     _attach_notes(items, events, notes, themes)
     for ev in events:
         event_parser.finalize(ev)

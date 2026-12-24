@@ -40,6 +40,8 @@ def clean_clause(clause: str) -> str:
     s = tidy(lexicon.LABEL_RE.sub(" ", clause))
     s = re.sub(r"^(?:大家好|各位好|各位早安|同事們好|嗨|哈囉|早安|午安)[~、: ]+", "", s)
     s = re.sub(r"\(\s*\)|\[\s*\]", "", s)
+    s = re.sub(r"^\s*這[個場](?!月|禮拜|星期|[週周])\s*(?=\S{2})", "", s)
+    s = re.sub(r"(?<=[\u3400-\u9fff])\s*(?:link|連結)\s*$", "", s, flags=re.I)      # where a link was meant to be
     previous = None
     while s and s != previous:
         previous = s

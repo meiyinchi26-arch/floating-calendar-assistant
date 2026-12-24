@@ -179,6 +179,7 @@ class _Resolved:
     rank: int = 1                    # 0 absolute date, 1 explicit relative, 2 bare weekday, 3 week/month only
     hint_only: bool = False          # e.g. "(四)" after a date: only used to cross-check, never a date itself
     period: Optional[tuple[dt.date, dt.date]] = None  # range covered by "下週" / "next month"
+    soon: bool = False               # "等等 10:00": today, unless the text gives a date
     all_day_hint: bool = False       # 月底前 / 月初 / 下個月中: a period, so an all-day event unless a time is given
 
 
@@ -228,6 +229,18 @@ def _r_zh_relative(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
     if day is None:
         day = ctx.today + dt.timedelta(days=_ZH_REL[word])
     return _Resolved(day, hint=_ZH_HINT.get(word))
+
+
+# "等等" also ends a list ("預算、人力等等") and "晚點" is said of trains, so not after just any word.
+_SOON = (r"(?:(?:(?<![\u3400-\u9fffA-Za-z0-9])|(?<=[我你您妳們家那]))(?:等等|晚一?點)|等一下|等下|等會兒?|待會兒?|稍後)"
+         r"(?=\s*(?:的|要|就|在|於|約|大概|大約)*\s*(?:(?:今天|上午|早上|中午|下午|傍晚|晚上)\s*)?"
+         r"(?:\d{1,2}\s*(?::\d{2}|[點時]|[ap]\.?m)|[零〇一二兩三四五六七八九十]{1,3}\s*[點時]|(?:[01]\d|2[0-3])[0-5]\d(?!\d)"
+         r"|開會|開始|集合|出發|討論|面談|見面))")
+SOON_RE = re.compile(_SOON, re.I)
+
+
+def _r_zh_soon(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
+    return _Resolved(ctx.today, soon=True)
 
 
 def _r_zh_after(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
@@ -427,6 +440,7 @@ def _c(pattern: str, flags: int = 0) -> re.Pattern:
 
 _ON = r"(?:(?<![A-Za-z])(?:on|by)\s+)?"
 _RULES: list[_Rule] = [
+    _Rule("zh_soon", SOON_RE, _r_zh_soon),
     _Rule("zh_relative", _c(r"大後天|今天|今日|明天|明日|後天|後日|昨天|昨日|前天|今晚|今夜|今早|明晚|明早"), _r_zh_relative),
     _Rule("zh_after", _c(r"(?P<n>@NUM@)\s*(?P<u>個?月|個?(?:星期|禮拜|週)|天|日|年)\s*之?後"), _r_zh_after),
     _Rule("zh_weekday", _c(r"(?P<mod>下下|下|這|本|上)?\s*個?\s*(?:週|星期|禮拜)\s*(?P<wd>[%s])" % _ZH_WD), _r_zh_weekday),
@@ -564,6 +578,7 @@ def find_date(text: str, now: dt.datetime) -> DateMatch:
         resolved.append((res, label, (start, end)))
     if not resolved:
         return result
+    resolved = [r for r in resolved if not r[0].soon] or resolved[:1]
 
     options = choice_span(text, [span for _, _, span in resolved])
     if options:

@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import logging
 import re
 
 from core import config
 from core.models.calendar_event import CalendarEvent
-from core.services import event_parser, lexicon, timeline_parser
+from core.services import date_parser, event_parser, lexicon, timeline_parser
 from core.services.text_preprocessor import CHOICE_SEPARATOR, normalize
 
 log = logging.getLogger(__name__)
@@ -68,6 +69,49 @@ def _check_cancelled(event: CalendarEvent) -> None:
         event.ambiguous_fields.add("title")
         event.warnings.append("The text mentions a cancellation. Please check that this event takes place.")
         event_parser.finalize(event)
+
+
+def _check_soon(event: CalendarEvent, text: str, now: dt.datetime) -> None:
+    """"等等 10:00" is today. If that is over, the message may be from another day."""
+    if (event.date == now.date() and event.start_time and event.start_time <= now.time()
+            and date_parser.SOON_RE.search(normalize(text))):
+        event.ambiguous_fields.add("date")
+        event.warnings.append("The text says it is soon, but this time has already passed today. Please check the date.")
+        event_parser.finalize(event)
+
+
+def _same_event(a: CalendarEvent, b: CalendarEvent) -> bool:
+    """The same event said twice: one name only has words the other lacks ("A組討論" and "B組討論" are two)."""
+    if (a.start_time is None or (a.date, a.start_time) != (b.date, b.start_time)
+            or (a.end_time and b.end_time and a.end_time != b.end_time)
+            or (a.location and b.location and a.location != b.location)):
+        return False
+    names = [re.sub(r"[\W_的]+", "", normalize(e.title).lower()) for e in (a, b)]
+    if min(map(len, names)) < 4:
+        return names[0] == names[1] != ""
+    match = difflib.SequenceMatcher(None, *names, autojunk=False)
+    return match.ratio() >= 0.75 and all(op != "replace" for op, *_ in match.get_opcodes())
+
+
+def _merge_repeated(drafts: list[CalendarEvent]) -> list[CalendarEvent]:
+    out: list[CalendarEvent] = []
+    for event in drafts:
+        i = next((i for i, other in enumerate(out) if _same_event(other, event)), None)
+        if i is None:
+            out.append(event)
+            continue
+        keep, other = sorted((out[i], event), key=lambda e: len(e.title))
+        keep.end_time, keep.end_date = (keep.end_time, keep.end_date) if keep.end_time else (other.end_time, other.end_date)
+        keep.location = keep.location or other.location
+        keep.moved_from = keep.moved_from or other.moved_from
+        keep.attendees = list(dict.fromkeys(keep.attendees + other.attendees))
+        keep.description = "\n".join(dict.fromkeys(filter(None, (out[i].description, event.description))))
+        keep.ambiguous_fields |= other.ambiguous_fields
+        keep.warnings = list(dict.fromkeys(out[i].warnings + event.warnings))
+        keep.warnings.append(f"The text mentions this event twice (also as “{other.title}”); it is listed once.")
+        event_parser.finalize(keep)
+        out[i] = keep
+    return out
 
 
 def _is_metadata(line: str) -> bool:
@@ -151,8 +195,11 @@ def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
             _check_cancelled(event)
             _tentative_date(event)
             _location_choices(event)
-            _rollover(event, duration_minutes)
+            _check_soon(event, text, now)
             drafts.append(event)
+    drafts = _merge_repeated(drafts)
+    for event in drafts:
+        _rollover(event, duration_minutes)
 
     if skipped is not None:
         skipped.extend(left_out)
