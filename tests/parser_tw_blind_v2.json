@@ -1,0 +1,2115 @@
+{
+  "now": "2026-11-18T09:30:00+08:00",
+  "timezone": "Asia/Taipei",
+  "duration_minutes": 60,
+  "seed": 27641092,
+  "cases": [
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "12/21\n地點｜時間｜議題\n南棟｜09:00-10:00｜部門簡報\n北棟｜10:30-11:15｜意見交流",
+      "events": [
+        {
+          "title": "部門簡報",
+          "date": "2026-12-21",
+          "start": "09:00",
+          "end": "10:00",
+          "end_date": "2026-12-21",
+          "location": "南棟",
+          "confirm_location": false
+        },
+        {
+          "title": "意見交流",
+          "date": "2026-12-21",
+          "start": "10:30",
+          "end": "11:15",
+          "end_date": "2026-12-21",
+          "location": "北棟",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B001"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "2026-12-30 23:50 機房值班",
+      "events": [
+        {
+          "title": "機房值班",
+          "date": "2026-12-30",
+          "start": "23:50",
+          "end": "00:50",
+          "end_date": "2026-12-31",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B002"
+    },
+    {
+      "category": "non_event",
+      "style": "Outlook",
+      "text": "No appointments scheduled today.",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B003"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "12/24 1430 投標簡報，在 501 會議室",
+      "events": [
+        {
+          "title": "投標簡報",
+          "date": "2026-12-24",
+          "start": "14:30",
+          "end": "15:30",
+          "end_date": "2026-12-24",
+          "location": "501 會議室",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B004"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "Event name\nService demo\nDate and time\nDecember 21, 2026 2:15 PM\nLocation\nVisitor Center",
+      "events": [
+        {
+          "title": "Service demo",
+          "date": "2026-12-21",
+          "start": "14:15",
+          "end": "15:15",
+          "end_date": "2026-12-21",
+          "location": "Visitor Center",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B005"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "12/31 23:35-01:05 跨年晚會",
+      "events": [
+        {
+          "title": "跨年晚會",
+          "date": "2026-12-31",
+          "start": "23:35",
+          "end": "01:05",
+          "end_date": "2027-01-01",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B006"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "三天後下午四點半 在科學園區集合",
+      "events": [
+        {
+          "title": "集合",
+          "date": "2026-11-21",
+          "start": "16:30",
+          "end": "17:30",
+          "end_date": "2026-11-21",
+          "location": "科學園區",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B007"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "12/19\n10:00 結束\n11:30 與老師午餐",
+      "events": [
+        {
+          "title": "與老師午餐",
+          "date": "2026-12-19",
+          "start": "11:30",
+          "end": "12:30",
+          "end_date": "2026-12-19",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": true,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B008"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "記得這週五下午兩點半回診",
+      "events": [
+        {
+          "title": "回診",
+          "date": "2026-11-20",
+          "start": "14:30",
+          "end": "15:30",
+          "end_date": "2026-11-20",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B009"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "Demo meeting 2026/12/27; Location: South Lab，時段: 下午一點",
+      "events": [
+        {
+          "title": "Demo meeting",
+          "date": "2026-12-27",
+          "start": "13:00",
+          "end": "14:00",
+          "end_date": "2026-12-27",
+          "location": "South Lab",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B010"
+    },
+    {
+      "category": "non_event",
+      "style": "PDF",
+      "text": "頁碼：15/28\n附錄二",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B011"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "B2B 簡報 12月23日; Location: Training Center, When: 下午六點",
+      "events": [
+        {
+          "title": "B2B 簡報",
+          "date": "2026-12-23",
+          "start": "18:00",
+          "end": "19:00",
+          "end_date": "2026-12-23",
+          "location": "Training Center",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B012"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "明天上午十點半在圖書館碰面吧",
+      "events": [
+        {
+          "title": "碰面",
+          "date": "2026-11-19",
+          "start": "10:30",
+          "end": "11:30",
+          "end_date": "2026-11-19",
+          "location": "圖書館",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B013"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "12/23\n09:00 部門會議\n11:00 會計會議\n散會",
+      "events": [
+        {
+          "title": "部門會議",
+          "date": "2026-12-23",
+          "start": "09:00",
+          "end": "10:00",
+          "end_date": "2026-12-23",
+          "location": "",
+          "confirm_location": false
+        },
+        {
+          "title": "會計會議",
+          "date": "2026-12-23",
+          "start": "11:00",
+          "end": "12:00",
+          "end_date": "2026-12-23",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": true,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B014"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "GIS 工作坊 這週六; Location: Hall A, Level 6， Meeting time: 13:15-14:40",
+      "events": [
+        {
+          "title": "GIS 工作坊",
+          "date": "2026-11-21",
+          "start": "13:15",
+          "end": "14:40",
+          "end_date": "2026-11-21",
+          "location": "Hall A, Level 6",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B015"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "請提醒我明早八點寄合約",
+      "events": [
+        {
+          "title": "寄合約",
+          "date": "2026-11-19",
+          "start": "08:00",
+          "end": "09:00",
+          "end_date": "2026-11-19",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B016"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "12月24日(四)\n09:25 報到\n10:00 專題演講\n市立圖書館",
+      "events": [
+        {
+          "title": "報到",
+          "date": "2026-12-24",
+          "start": "09:25",
+          "end": "10:25",
+          "end_date": "2026-12-24",
+          "location": "",
+          "confirm_location": false
+        },
+        {
+          "title": "專題演講",
+          "date": "2026-12-24",
+          "start": "10:00",
+          "end": "11:00",
+          "end_date": "2026-12-24",
+          "location": "市立圖書館",
+          "confirm_location": true
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B017"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "11/30\n08:20-09:15 操作訓練\n10:00-10:50 系統展示\n中午午餐",
+      "events": [
+        {
+          "title": "操作訓練",
+          "date": "2026-11-30",
+          "start": "08:20",
+          "end": "09:15",
+          "end_date": "2026-11-30",
+          "location": "",
+          "confirm_location": false
+        },
+        {
+          "title": "系統展示",
+          "date": "2026-11-30",
+          "start": "10:00",
+          "end": "10:50",
+          "end_date": "2026-11-30",
+          "location": "",
+          "confirm_location": false
+        },
+        {
+          "title": "午餐",
+          "date": "2026-11-30",
+          "start": "12:00",
+          "end": "13:00",
+          "end_date": "2026-11-30",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 3,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B018"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "一、會議主題：水利工作會議\n二、日期：12月24日(四)\n三、時間：上午九點至十一點\n四、場地：工務局",
+      "events": [
+        {
+          "title": "水利工作會議",
+          "date": "2026-12-24",
+          "start": "09:00",
+          "end": "11:00",
+          "end_date": "2026-12-24",
+          "location": "工務局",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B019"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "勞資座談 後天，地址：台北市大安區和平東路二段8號, 6樓,時間: 下午一點",
+      "events": [
+        {
+          "title": "勞資座談",
+          "date": "2026-11-20",
+          "start": "13:00",
+          "end": "14:00",
+          "end_date": "2026-11-20",
+          "location": "台北市大安區和平東路二段8號, 6樓",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B020"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "年度評審 這週六，地址：台中市西區民生路16號, 5樓，時段: 下午六點",
+      "events": [
+        {
+          "title": "年度評審",
+          "date": "2026-11-21",
+          "start": "18:00",
+          "end": "19:00",
+          "end_date": "2026-11-21",
+          "location": "台中市西區民生路16號, 5樓",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B021"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "11/28\n08:10 培訓\n第一教室\n13:15 研討會\n第二教室",
+      "events": [
+        {
+          "title": "培訓",
+          "date": "2026-11-28",
+          "start": "08:10",
+          "end": "09:10",
+          "end_date": "2026-11-28",
+          "location": "第一教室",
+          "confirm_location": true
+        },
+        {
+          "title": "研討會",
+          "date": "2026-11-28",
+          "start": "13:15",
+          "end": "14:15",
+          "end_date": "2026-11-28",
+          "location": "第二教室",
+          "confirm_location": true
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B022"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "開會通知單\n開會事由：農地管理審查\n開會時間：115.12.28 10:00-11:40\n開會地點：北區辦公室",
+      "events": [
+        {
+          "title": "農地管理審查",
+          "date": "2026-12-28",
+          "start": "10:00",
+          "end": "11:40",
+          "end_date": "2026-12-28",
+          "location": "北區辦公室",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B023"
+    },
+    {
+      "category": "non_event",
+      "style": "PDF",
+      "text": "列印時間：12/21 13:35",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B024"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "12/22 09:00-09:45 預備會議，地點：資訊大樓三樓",
+      "events": [
+        {
+          "title": "預備會議",
+          "date": "2026-12-22",
+          "start": "09:00",
+          "end": "09:45",
+          "end_date": "2026-12-22",
+          "location": "資訊大樓三樓",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B025"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "ETL 訓練 下週二; Location: Auditorium B, 時間: 10:00-10:45",
+      "events": [
+        {
+          "title": "ETL 訓練",
+          "date": "2026-11-24",
+          "start": "10:00",
+          "end": "10:45",
+          "end_date": "2026-11-24",
+          "location": "Auditorium B",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B026"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "大後天 09:40 主管訪談，地點：南區服務中心",
+      "events": [
+        {
+          "title": "主管訪談",
+          "date": "2026-11-21",
+          "start": "09:40",
+          "end": "10:40",
+          "end_date": "2026-11-21",
+          "location": "南區服務中心",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B027"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "12/23 22:40 到次日 05:15 光纖維護",
+      "events": [
+        {
+          "title": "光纖維護",
+          "date": "2026-12-23",
+          "start": "22:40",
+          "end": "05:15",
+          "end_date": "2026-12-24",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B028"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "Firmware review 11月30日(一); Location: Room 1235,時段: 15:50",
+      "events": [
+        {
+          "title": "Firmware review",
+          "date": "2026-11-30",
+          "start": "15:50",
+          "end": "16:50",
+          "end_date": "2026-11-30",
+          "location": "Room 1235",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B029"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "12/23\n08:45-09:40 教師說明會\n高雄車站",
+      "events": [
+        {
+          "title": "教師說明會",
+          "date": "2026-12-23",
+          "start": "08:45",
+          "end": "09:40",
+          "end_date": "2026-12-23",
+          "location": "高雄車站",
+          "confirm_location": true
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B030"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "本局訂於民國115年12月8日上午十點假社教館舉辦「志工培訓」，請派員參加。",
+      "events": [
+        {
+          "title": "志工培訓",
+          "date": "2026-12-08",
+          "start": "10:00",
+          "end": "11:00",
+          "end_date": "2026-12-08",
+          "location": "社教館",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B031"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "星期五 14:15 人事會議，會議室 1800",
+      "events": [
+        {
+          "title": "人事會議",
+          "date": "2026-11-20",
+          "start": "14:15",
+          "end": "15:15",
+          "end_date": "2026-11-20",
+          "location": "會議室 1800",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B032"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "主旨：風險討論\n時間：下週一 下午三點\n地點：採購部\n備註：攜帶合約",
+      "events": [
+        {
+          "title": "風險討論",
+          "date": "2026-11-23",
+          "start": "15:00",
+          "end": "16:00",
+          "end_date": "2026-11-23",
+          "location": "採購部",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B033"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "12月23日 企劃討論；地點：0930, 時間：15:50",
+      "events": [
+        {
+          "title": "企劃討論",
+          "date": "2026-12-23",
+          "start": "15:50",
+          "end": "16:50",
+          "end_date": "2026-12-23",
+          "location": "0930",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B034"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "Mentor meeting 星期五; Location: Office 603,Meeting time: 11:20",
+      "events": [
+        {
+          "title": "Mentor meeting",
+          "date": "2026-11-20",
+          "start": "11:20",
+          "end": "12:20",
+          "end_date": "2026-11-20",
+          "location": "Office 603",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B035"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "Subject: 新平台 Sprint review\nWhen: 明天 15:20-16:10\nWhere: 研發處會議室",
+      "events": [
+        {
+          "title": "新平台 Sprint review",
+          "date": "2026-11-19",
+          "start": "15:20",
+          "end": "16:10",
+          "end_date": "2026-11-19",
+          "location": "研發處會議室",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B036"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "12/24\nTime\tTopic\tRoom\n09:30\tSales review\tTower B\n15:15\tClient visit\tRoom 1205",
+      "events": [
+        {
+          "title": "Sales review",
+          "date": "2026-12-24",
+          "start": "09:30",
+          "end": "10:30",
+          "end_date": "2026-12-24",
+          "location": "Tower B",
+          "confirm_location": false
+        },
+        {
+          "title": "Client visit",
+          "date": "2026-12-24",
+          "start": "15:15",
+          "end": "16:15",
+          "end_date": "2026-12-24",
+          "location": "Room 1205",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B037"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "11月30日(一) 施工協調會議；場地：0745，會議時間：11:20",
+      "events": [
+        {
+          "title": "施工協調會議",
+          "date": "2026-11-30",
+          "start": "11:20",
+          "end": "12:20",
+          "end_date": "2026-11-30",
+          "location": "0745",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B038"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "星期五 會前討論；地點：1325,開會時間：下午六點",
+      "events": [
+        {
+          "title": "會前討論",
+          "date": "2026-11-20",
+          "start": "18:00",
+          "end": "19:00",
+          "end_date": "2026-11-20",
+          "location": "1325",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B039"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "課程名稱：設計實作課\n上課時間：12/24 08:20～10:10\n場地：A203 教室",
+      "events": [
+        {
+          "title": "設計實作課",
+          "date": "2026-12-24",
+          "start": "08:20",
+          "end": "10:10",
+          "end_date": "2026-12-24",
+          "location": "A203 教室",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B040"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "2026/12/27 測量訓練；地點：1125， 開會時間：08:15–09:20",
+      "events": [
+        {
+          "title": "測量訓練",
+          "date": "2026-12-27",
+          "start": "08:15",
+          "end": "09:20",
+          "end_date": "2026-12-27",
+          "location": "1125",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B041"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "Subject: Customer call\nStart time: 12/22 4 PM\nEnd time: 5:20 PM\nWhere: Online",
+      "events": [
+        {
+          "title": "Customer call",
+          "date": "2026-12-22",
+          "start": "16:00",
+          "end": "17:20",
+          "end_date": "2026-12-22",
+          "location": "Online",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B042"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "Mobile workshop 後天; Location: Room 1150, Tower 2，When: 上午八點半",
+      "events": [
+        {
+          "title": "Mobile workshop",
+          "date": "2026-11-20",
+          "start": "08:30",
+          "end": "09:30",
+          "end_date": "2026-11-20",
+          "location": "Room 1150, Tower 2",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B043"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "下週四 1640-1725 網站驗收",
+      "events": [
+        {
+          "title": "網站驗收",
+          "date": "2026-11-26",
+          "start": "16:40",
+          "end": "17:25",
+          "end_date": "2026-11-26",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B044"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "預算說明會 2026/12/27，地址：研究大樓, B1，會議時間: 10:00-10:45",
+      "events": [
+        {
+          "title": "預算說明會",
+          "date": "2026-12-27",
+          "start": "10:00",
+          "end": "10:45",
+          "end_date": "2026-12-27",
+          "location": "研究大樓, B1",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B045"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "12/24 09:00 例會；13:05 現場訪談；16:00 工程簡報",
+      "events": [
+        {
+          "title": "例會",
+          "date": "2026-12-24",
+          "start": "09:00",
+          "end": "10:00",
+          "end_date": "2026-12-24",
+          "location": "",
+          "confirm_location": false
+        },
+        {
+          "title": "現場訪談",
+          "date": "2026-12-24",
+          "start": "13:05",
+          "end": "14:05",
+          "end_date": "2026-12-24",
+          "location": "",
+          "confirm_location": false
+        },
+        {
+          "title": "工程簡報",
+          "date": "2026-12-24",
+          "start": "16:00",
+          "end": "17:00",
+          "end_date": "2026-12-24",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 3,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B046"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "今晚八點 團隊通話",
+      "events": [
+        {
+          "title": "團隊通話",
+          "date": "2026-11-18",
+          "start": "20:00",
+          "end": "21:00",
+          "end_date": "2026-11-18",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B047"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "後天 16:05 到松山機場接人",
+      "events": [
+        {
+          "title": "接人",
+          "date": "2026-11-20",
+          "start": "16:05",
+          "end": "17:05",
+          "end_date": "2026-11-20",
+          "location": "松山機場",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B048"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "Meeting title: Partner demo\nDate: December 31, 2026\nTime: 11 AM to 1 PM\nVenue: Conference Room 5",
+      "events": [
+        {
+          "title": "Partner demo",
+          "date": "2026-12-31",
+          "start": "11:00",
+          "end": "13:00",
+          "end_date": "2026-12-31",
+          "location": "Conference Room 5",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B049"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "設計檢討會議 12月23日，地址：大學路20號, 3樓, 時段: 13:15-14:40",
+      "events": [
+        {
+          "title": "設計檢討會議",
+          "date": "2026-12-23",
+          "start": "13:15",
+          "end": "14:40",
+          "end_date": "2026-12-23",
+          "location": "大學路20號, 3樓",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B050"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "月底上午十一點 繳交差旅報告",
+      "events": [
+        {
+          "title": "繳交差旅報告",
+          "date": "2026-11-30",
+          "start": "11:00",
+          "end": "12:00",
+          "end_date": "2026-11-30",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B051"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "這週六 廠商簡報；會議地點：2000,時段：下午四點半",
+      "events": [
+        {
+          "title": "廠商簡報",
+          "date": "2026-11-21",
+          "start": "16:30",
+          "end": "17:30",
+          "end_date": "2026-11-21",
+          "location": "2000",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B052"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "路線說明會 12/19，地址：新北市板橋區文化路一段88號, 2樓,Time: 上午八點半",
+      "events": [
+        {
+          "title": "路線說明會",
+          "date": "2026-12-19",
+          "start": "08:30",
+          "end": "09:30",
+          "end_date": "2026-12-19",
+          "location": "新北市板橋區文化路一段88號, 2樓",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B053"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "11/27\n0900 活動彩排\n11/28\n1530 正式演出",
+      "events": [
+        {
+          "title": "活動彩排",
+          "date": "2026-11-27",
+          "start": "09:00",
+          "end": "10:00",
+          "end_date": "2026-11-27",
+          "location": "",
+          "confirm_location": false
+        },
+        {
+          "title": "正式演出",
+          "date": "2026-11-28",
+          "start": "15:30",
+          "end": "16:30",
+          "end_date": "2026-11-28",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B054"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "12/18 08:30 訓練報到\n國際展覽館",
+      "events": [
+        {
+          "title": "訓練報到",
+          "date": "2026-12-18",
+          "start": "08:30",
+          "end": "09:30",
+          "end_date": "2026-12-18",
+          "location": "國際展覽館",
+          "confirm_location": true
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B055"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "12月21日 11:30 in Room 1400, Team sync",
+      "events": [
+        {
+          "title": "Team sync",
+          "date": "2026-12-21",
+          "start": "11:30",
+          "end": "12:30",
+          "end_date": "2026-12-21",
+          "location": "Room 1400",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B056"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "下週三\n14:10 開發討論開始\n16:25 結束",
+      "events": [
+        {
+          "title": "開發討論",
+          "date": "2026-11-25",
+          "start": "14:10",
+          "end": "16:25",
+          "end_date": "2026-11-25",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B057"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "政策簡報 下週二，地址：第一會議室, 西側, 活動時間: 08:15–09:20",
+      "events": [
+        {
+          "title": "政策簡報",
+          "date": "2026-11-24",
+          "start": "08:15",
+          "end": "09:20",
+          "end_date": "2026-11-24",
+          "location": "第一會議室, 西側",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B058"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "11月29日 18:55 結束",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": true,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B059"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "PM 面談 民國115年11月26日; Location: Room 1415, Wing D，時間: 13:00-16:10",
+      "events": [
+        {
+          "title": "PM 面談",
+          "date": "2026-11-26",
+          "start": "13:00",
+          "end": "16:10",
+          "end_date": "2026-11-26",
+          "location": "Room 1415, Wing D",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B060"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "Catalog review 12/19; Location: Studio C，Time: 下午四點半",
+      "events": [
+        {
+          "title": "Catalog review",
+          "date": "2026-12-19",
+          "start": "16:30",
+          "end": "17:30",
+          "end_date": "2026-12-19",
+          "location": "Studio C",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B061"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "12/19 期初說明會；場地：1515, 會議時間：下午一點",
+      "events": [
+        {
+          "title": "期初說明會",
+          "date": "2026-12-19",
+          "start": "13:00",
+          "end": "14:00",
+          "end_date": "2026-12-19",
+          "location": "1515",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B062"
+    },
+    {
+      "category": "non_event",
+      "style": "LINE",
+      "text": "後天的例會取消了。",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B063"
+    },
+    {
+      "category": "mixed_labels",
+      "style": "Outlook",
+      "text": "AI 研討會 12/22; Location: Building E, Suite 410,Time: 08:15–09:20",
+      "events": [
+        {
+          "title": "AI 研討會",
+          "date": "2026-12-22",
+          "start": "08:15",
+          "end": "09:20",
+          "end_date": "2026-12-22",
+          "location": "Building E, Suite 410",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B064"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "12/22 開發驗收；活動地點：1450,開始時間：10:00-10:45",
+      "events": [
+        {
+          "title": "開發驗收",
+          "date": "2026-12-22",
+          "start": "10:00",
+          "end": "10:45",
+          "end_date": "2026-12-22",
+          "location": "1450",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B065"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "民國115年11月26日 地籍審查；會議地點：1745，時段：13:15-14:40",
+      "events": [
+        {
+          "title": "地籍審查",
+          "date": "2026-11-26",
+          "start": "13:15",
+          "end": "14:40",
+          "end_date": "2026-11-26",
+          "location": "1745",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B066"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "Subject: Data workshop\nWhen: Friday, December 18, 2026 10:00 AM - 11:30 AM (UTC+08:00) Taipei\nWhere: Room 0820",
+      "events": [
+        {
+          "title": "Data workshop",
+          "date": "2026-12-18",
+          "start": "10:00",
+          "end": "11:30",
+          "end_date": "2026-12-18",
+          "location": "Room 0820",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B067"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "我們下週二晚上七點看電影",
+      "events": [
+        {
+          "title": "看電影",
+          "date": "2026-11-24",
+          "start": "19:00",
+          "end": "20:00",
+          "end_date": "2026-11-24",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B068"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "11/26\n13:15 期中審查\n會議室 0920",
+      "events": [
+        {
+          "title": "期中審查",
+          "date": "2026-11-26",
+          "start": "13:15",
+          "end": "14:15",
+          "end_date": "2026-11-26",
+          "location": "會議室 0920",
+          "confirm_location": true
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B069"
+    },
+    {
+      "category": "non_event",
+      "style": "Outlook",
+      "text": "Thank you for your help with the file.",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B070"
+    },
+    {
+      "category": "relative",
+      "style": "LINE",
+      "text": "下週三中午在車站餐廳聚餐！",
+      "events": [
+        {
+          "title": "聚餐",
+          "date": "2026-11-25",
+          "start": "12:00",
+          "end": "13:00",
+          "end_date": "2026-11-25",
+          "location": "車站餐廳",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B071"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "模擬演練 11月30日(一)，地址：行政大樓, 301室,會議時間: 11:20",
+      "events": [
+        {
+          "title": "模擬演練",
+          "date": "2026-11-30",
+          "start": "11:20",
+          "end": "12:20",
+          "end_date": "2026-11-30",
+          "location": "行政大樓, 301室",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B072"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "日期：2026-12-23\n時間：14:25\n主題：研究討論\n地點：地科館",
+      "events": [
+        {
+          "title": "研究討論",
+          "date": "2026-12-23",
+          "start": "14:25",
+          "end": "15:25",
+          "end_date": "2026-12-23",
+          "location": "地科館",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B073"
+    },
+    {
+      "category": "schedule",
+      "style": "PDF",
+      "text": "明天\n1. 09:00 新人報到\n2. 09:45 教育訓練\n3. 12:30 結束",
+      "events": [
+        {
+          "title": "新人報到",
+          "date": "2026-11-19",
+          "start": "09:00",
+          "end": "10:00",
+          "end_date": "2026-11-19",
+          "location": "",
+          "confirm_location": false
+        },
+        {
+          "title": "教育訓練",
+          "date": "2026-11-19",
+          "start": "09:45",
+          "end": "10:45",
+          "end_date": "2026-11-19",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": true,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B074"
+    },
+    {
+      "category": "non_event",
+      "style": "公文",
+      "text": "檢附統計表，請查收。",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B075"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "12/26 ０９：２５ 在 0830 會議室 開會",
+      "events": [
+        {
+          "title": "開會",
+          "date": "2026-12-26",
+          "start": "09:25",
+          "end": "10:25",
+          "end_date": "2026-12-26",
+          "location": "0830 會議室",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B076"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "後天 策略會議；活動地點：1800，開始時間：上午八點半",
+      "events": [
+        {
+          "title": "策略會議",
+          "date": "2026-11-20",
+          "start": "08:30",
+          "end": "09:30",
+          "end_date": "2026-11-20",
+          "location": "1800",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B077"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "12/23\n14:00 簽約會議\n地點：三樓大廳\n16:00 廠商訪談",
+      "events": [
+        {
+          "title": "簽約會議",
+          "date": "2026-12-23",
+          "start": "14:00",
+          "end": "15:00",
+          "end_date": "2026-12-23",
+          "location": "三樓大廳",
+          "confirm_location": false
+        },
+        {
+          "title": "廠商訪談",
+          "date": "2026-12-23",
+          "start": "16:00",
+          "end": "17:00",
+          "end_date": "2026-12-23",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B078"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "Subject: Interface review\nWhen: December 17, 2026 3:15 PM - 4:45 PM\nWhere: Lab 02, Block C",
+      "events": [
+        {
+          "title": "Interface review",
+          "date": "2026-12-17",
+          "start": "15:15",
+          "end": "16:45",
+          "end_date": "2026-12-17",
+          "location": "Lab 02, Block C",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B079"
+    },
+    {
+      "category": "field_order",
+      "style": "LINE",
+      "text": "下週二 監造會議；地點：1015，時間：13:00-16:10",
+      "events": [
+        {
+          "title": "監造會議",
+          "date": "2026-11-24",
+          "start": "13:00",
+          "end": "16:10",
+          "end_date": "2026-11-24",
+          "location": "1015",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B080"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "12月31日 全天 盤點作業",
+      "events": [
+        {
+          "title": "盤點作業",
+          "date": "2026-12-31",
+          "start": null,
+          "end": null,
+          "end_date": "2026-12-31",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B081"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "Subject: Staff briefing\nStart: 2026-11-26 09:55\nEnd: 2026-11-26 10:40\nLocation: Room 1330",
+      "events": [
+        {
+          "title": "Staff briefing",
+          "date": "2026-11-26",
+          "start": "09:55",
+          "end": "10:40",
+          "end_date": "2026-11-26",
+          "location": "Room 1330",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B082"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "116年1月4日(一) 14:00-15:30 勞安教育訓練",
+      "events": [
+        {
+          "title": "勞安教育訓練",
+          "date": "2027-01-04",
+          "start": "14:00",
+          "end": "15:30",
+          "end_date": "2027-01-04",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B083"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "課程主題：Python 實習課\n日期：115/12/26\n時間：下午兩點半到四點半\n地點：實習室 2",
+      "events": [
+        {
+          "title": "Python 實習課",
+          "date": "2026-12-26",
+          "start": "14:30",
+          "end": "16:30",
+          "end_date": "2026-12-26",
+          "location": "實習室 2",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B084"
+    },
+    {
+      "category": "mail",
+      "style": "Outlook",
+      "text": "主旨：供應鏈例會\n開始時間：12/17 11:00\n結束時間：12/17 11:35\n位置：Teams",
+      "events": [
+        {
+          "title": "供應鏈例會",
+          "date": "2026-12-17",
+          "start": "11:00",
+          "end": "11:35",
+          "end_date": "2026-12-17",
+          "location": "Teams",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B085"
+    },
+    {
+      "category": "non_event",
+      "style": "LINE",
+      "text": "太好了，收到你的照片了！",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B086"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "11/27\n0900 交流會議開始\n1000 休息\n1140 交流會議結束\n\n在 54123",
+      "events": [
+        {
+          "title": "交流會議",
+          "date": "2026-11-27",
+          "start": "09:00",
+          "end": "11:40",
+          "end_date": "2026-11-27",
+          "location": "54123",
+          "confirm_location": true
+        },
+        {
+          "title": "休息",
+          "date": "2026-11-27",
+          "start": "10:00",
+          "end": "11:00",
+          "end_date": "2026-11-27",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 2,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B087"
+    },
+    {
+      "category": "non_event",
+      "style": "公文",
+      "text": "發文日期：民國115年11月19日\n保存年限：十年",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B088"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "經費審查 星期五，地址：市政中心, 東棟，活動時間: 15:50",
+      "events": [
+        {
+          "title": "經費審查",
+          "date": "2026-11-20",
+          "start": "15:50",
+          "end": "16:50",
+          "end_date": "2026-11-20",
+          "location": "市政中心, 東棟",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B089"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "Night shift tomorrow from 10 PM to 2 AM",
+      "events": [
+        {
+          "title": "Night shift",
+          "date": "2026-11-19",
+          "start": "22:00",
+          "end": "02:00",
+          "end_date": "2026-11-20",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B090"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "下週二 13:30 班級座談\n在 53206",
+      "events": [
+        {
+          "title": "班級座談",
+          "date": "2026-11-24",
+          "start": "13:30",
+          "end": "14:30",
+          "end_date": "2026-11-24",
+          "location": "53206",
+          "confirm_location": true
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B091"
+    },
+    {
+      "category": "non_event",
+      "style": "LINE",
+      "text": "會議室 1630 的鑰匙找到了",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B092"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "實習面談 12/22，地址：園區會館, 研討室A， Time: 下午四點半",
+      "events": [
+        {
+          "title": "實習面談",
+          "date": "2026-12-22",
+          "start": "16:30",
+          "end": "17:30",
+          "end_date": "2026-12-22",
+          "location": "園區會館, 研討室A",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B093"
+    },
+    {
+      "category": "non_event",
+      "style": "LINE",
+      "text": "明天會有寒流嗎？",
+      "events": [],
+      "event_count": 0,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B094"
+    },
+    {
+      "category": "address",
+      "style": "公文",
+      "text": "規劃會議 民國115年11月26日，地址：北區分處, A棟，時間: 13:00-16:10",
+      "events": [
+        {
+          "title": "規劃會議",
+          "date": "2026-11-26",
+          "start": "13:00",
+          "end": "16:10",
+          "end_date": "2026-11-26",
+          "location": "北區分處, A棟",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B095"
+    },
+    {
+      "category": "clocks",
+      "style": "LINE",
+      "text": "下週一 晚上十點至翌日早上九點 客服值班",
+      "events": [
+        {
+          "title": "客服值班",
+          "date": "2026-11-23",
+          "start": "22:00",
+          "end": "09:00",
+          "end_date": "2026-11-24",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B096"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "民國115年11月30日14:30 期末審查會議",
+      "events": [
+        {
+          "title": "期末審查會議",
+          "date": "2026-11-30",
+          "start": "14:30",
+          "end": "15:30",
+          "end_date": "2026-11-30",
+          "location": "",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B097"
+    },
+    {
+      "category": "calendar",
+      "style": "公文",
+      "text": "【施工會議通知】會議日期：民國115年12月17日(四) 09:20\n會議地點：第二會議室",
+      "events": [
+        {
+          "title": "施工會議",
+          "date": "2026-12-17",
+          "start": "09:20",
+          "end": "10:20",
+          "end_date": "2026-12-17",
+          "location": "第二會議室",
+          "confirm_location": false
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B098"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "12/17 10:40 校友座談\n市民活動中心",
+      "events": [
+        {
+          "title": "校友座談",
+          "date": "2026-12-17",
+          "start": "10:40",
+          "end": "11:40",
+          "end_date": "2026-12-17",
+          "location": "市民活動中心",
+          "confirm_location": true
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B099"
+    },
+    {
+      "category": "venue",
+      "style": "PDF",
+      "text": "明天 16:00 供應商會議\nB101 會議室",
+      "events": [
+        {
+          "title": "供應商會議",
+          "date": "2026-11-19",
+          "start": "16:00",
+          "end": "17:00",
+          "end_date": "2026-11-19",
+          "location": "B101 會議室",
+          "confirm_location": true
+        }
+      ],
+      "event_count": 1,
+      "orphan_warning": false,
+      "ambiguity": "",
+      "split": "blind_v2",
+      "id": "B100"
+    }
+  ]
+}

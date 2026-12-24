@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from core.services.text_preprocessor import mask_spans, zh_to_int
+from core.services.text_preprocessor import choice_span, mask_spans, zh_to_int
 
 log = logging.getLogger(__name__)
 
@@ -179,6 +179,7 @@ class _Resolved:
     rank: int = 1                    # 0 absolute date, 1 explicit relative, 2 bare weekday, 3 week/month only
     hint_only: bool = False          # e.g. "(四)" after a date: only used to cross-check, never a date itself
     period: Optional[tuple[dt.date, dt.date]] = None  # range covered by "下週" / "next month"
+    soon: bool = False               # "等等 10:00": today, unless the text gives a date
     all_day_hint: bool = False       # 月底前 / 月初 / 下個月中: a period, so an all-day event unless a time is given
 
 
@@ -228,6 +229,18 @@ def _r_zh_relative(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
     if day is None:
         day = ctx.today + dt.timedelta(days=_ZH_REL[word])
     return _Resolved(day, hint=_ZH_HINT.get(word))
+
+
+# "等等" also ends a list ("預算、人力等等") and "晚點" is said of trains, so not after just any word.
+_SOON = (r"(?:(?:(?<![\u3400-\u9fffA-Za-z0-9])|(?<=[我你您妳們家那]))(?:等等|晚一?點)|等一下|等下|等會兒?|待會兒?|稍後)"
+         r"(?=\s*(?:的|要|就|在|於|約|大概|大約)*\s*(?:(?:今天|上午|早上|中午|下午|傍晚|晚上)\s*)?"
+         r"(?:\d{1,2}\s*(?::\d{2}|[點時]|[ap]\.?m)|[零〇一二兩三四五六七八九十]{1,3}\s*[點時]|(?:[01]\d|2[0-3])[0-5]\d(?!\d)"
+         r"|開會|開始|集合|出發|討論|面談|見面))")
+SOON_RE = re.compile(_SOON, re.I)
+
+
+def _r_zh_soon(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
+    return _Resolved(ctx.today, soon=True)
 
 
 def _r_zh_after(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
@@ -427,6 +440,7 @@ def _c(pattern: str, flags: int = 0) -> re.Pattern:
 
 _ON = r"(?:(?<![A-Za-z])(?:on|by)\s+)?"
 _RULES: list[_Rule] = [
+    _Rule("zh_soon", SOON_RE, _r_zh_soon),
     _Rule("zh_relative", _c(r"大後天|今天|今日|明天|明日|後天|後日|昨天|昨日|前天|今晚|今夜|今早|明晚|明早"), _r_zh_relative),
     _Rule("zh_after", _c(r"(?P<n>@NUM@)\s*(?P<u>個?月|個?(?:星期|禮拜|週)|天|日|年)\s*之?後"), _r_zh_after),
     _Rule("zh_weekday", _c(r"(?P<mod>下下|下|這|本|上)?\s*個?\s*(?:週|星期|禮拜)\s*(?P<wd>[%s])" % _ZH_WD), _r_zh_weekday),
@@ -434,7 +448,7 @@ _RULES: list[_Rule] = [
     _Rule("zh_month_rel", _c(r"(?P<m>下個月|下月|這個月|本月|這月)\s*(?P<d>@NUM@)\s*[號日]"), _r_zh_month_rel),
     _Rule("zh_month_pos", _c(r"(?:(?P<m>下下個月|下個月|下月|這個月|本月|這月|上個月)|(?P<mo>@NUM@)月|(?<![個每])月)(?P<pos>初|中|底|末)(?P<before>前|之前|以前|止|截止)?"), _r_zh_month_pos),
     _Rule("zh_absolute", _c(r"""(?:(?:民國\s*)?(?P<y>\d{4}|(?<!\d)%s)\s*年\s*)?(?P<mo>@NUM@)\s*月\s*
-                              (?P<d>\d{1,2}\s*[日號]?|[零〇一二兩三四五六七八九十]{1,3}\s*[日號])(?![\d點時:])""" % _ROC_YEAR), _r_zh_absolute),
+                              (?P<d>(?:\d{1,2}|[零〇一二兩三四五六七八九十]{1,3})\s*[日號]|\d{1,2}(?![\d點時:]))""" % _ROC_YEAR), _r_zh_absolute),
     _Rule("numeric_roc", _c(r"(?:民國\s*)?(?<![\d/.\-])(?<!\d:)(?P<y>%s)(?:\s?/\s?|\.)(?P<m>\d{1,2})(?:\s?/\s?|\.)(?P<d>\d{1,2})(?![\d/:]|\.\d)" % _ROC_YEAR), _r_numeric_roc),
     _Rule("numeric_ymd", _c(r"(?<![\d/.\-])(?<!\d:)(?P<y>\d{4})(?:\s?/\s?|[.\-])(?P<m>\d{1,2})(?:\s?/\s?|[.\-])(?P<d>\d{1,2})(?![\d/:])"), _r_numeric_ymd),
     _Rule("numeric_md", _c(r"(?<![\d/.\-])(?<!\d:)(?P<a>\d{1,2})\s?/\s?(?P<b>\d{1,2})(?:\s?/\s?(?P<y>\d{4}|\d{2}))?(?![\d/:])"), _r_numeric_md),
@@ -465,6 +479,8 @@ class DateMatch:
     all_day_hint: bool = False
     end_date: Optional[dt.date] = None   # "12/20-12/22", "12月20日至22日": the last day
     end_text: str = ""
+    alternatives: tuple[dt.date, ...] = ()
+    period_only: bool = False
     separator_at: int = -1               # where "-" / "到" between the two days is; times before it belong to the first
 
 
@@ -562,6 +578,16 @@ def find_date(text: str, now: dt.datetime) -> DateMatch:
         resolved.append((res, label, (start, end)))
     if not resolved:
         return result
+    resolved = [r for r in resolved if not r[0].soon] or resolved[:1]
+
+    options = choice_span(text, [span for _, _, span in resolved])
+    if options:
+        result.alternatives = tuple(res.date for res, _, _ in resolved)
+        result.text = text[options[0]:resolved[-1][2][1]].strip()
+        result.spans.append(options)
+        result.ambiguous = True
+        result.warnings.append("Choose one of the proposed dates.")
+        return result
 
     span_range = _date_range(text, resolved, hints)
     # An explicit date beats a relative one, which beats a bare weekday or "next week" alone.
@@ -578,6 +604,7 @@ def find_date(text: str, now: dt.datetime) -> DateMatch:
     result.date, result.text = p_res.date, p_label
     result.ambiguous = result.ambiguous or p_res.ambiguous
     result.all_day_hint = p_res.all_day_hint
+    result.period_only = p_res.period is not None or p_res.all_day_hint
     if p_res.warning:
         result.warnings.append(p_res.warning)
     for res, label, span in resolved + hints:

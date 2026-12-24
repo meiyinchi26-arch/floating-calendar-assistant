@@ -38,7 +38,10 @@ def _strip_zh_edges(s: str) -> str:
 def clean_clause(clause: str) -> str:
     """Remove labels, fillers, connectors and edge punctuation from one clause."""
     s = tidy(lexicon.LABEL_RE.sub(" ", clause))
+    s = re.sub(r"^(?:大家好|各位好|各位早安|同事們好|嗨|哈囉|早安|午安)[~、: ]+", "", s)
     s = re.sub(r"\(\s*\)|\[\s*\]", "", s)
+    s = re.sub(r"^\s*這[個場](?!月|禮拜|星期|[週周])\s*(?=\S{2})", "", s)
+    s = re.sub(r"(?<=[\u3400-\u9fff])\s*(?:link|連結)\s*$", "", s, flags=re.I)      # where a link was meant to be
     previous = None
     while s and s != previous:
         previous = s
@@ -136,6 +139,7 @@ def extract_title(remaining: str) -> TitleResult:
         extras.insert(0, title_clause[split.end():])
         title_clause = title_clause[:split.start()]
     title_clause = clean_name(clean_clause(title_clause))
+    title_clause = re.sub(r"^召開(?=.{1,30}(?:會議|例會|座談會|說明會))", "", title_clause)
 
     reliable = lexicon.has_event_keyword(title_clause)
     if not reliable and not _reliable_guess(title_clause):

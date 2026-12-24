@@ -30,7 +30,7 @@ def build_controller_class():
     from desktop.window_manager import WindowManager
     from core.models.calendar_event import CalendarEvent
     from core.models.event_colors import normalize as normalize_color
-    from core.services import conflicts, event_parser, similar, timeline_parser
+    from core.services import capture_parser, conflicts, event_parser, similar
     from core.services.calendar_service import (
         CalendarAuthError, CalendarError, CalendarService, build_google_service,
     )
@@ -262,10 +262,12 @@ def build_controller_class():
             threading.Thread(target=self._parse_worker, args=(request_id, text), daemon=True).start()
 
         def _parse_worker(self, request_id: int, text: str) -> None:
-            events, error = [], ""
+            events, error, notices, skipped = [], "", [], []
             try:
                 now = now_in_timezone(self._settings.timezone)
-                events = timeline_parser.parse_events(text, now)
+                events = capture_parser.parse_capture(text, now, self._settings.default_duration_minutes, notices, skipped)
+                if not events:                  # say why the form is empty
+                    events = [CalendarEvent(warnings=notices + [no_event_note(skipped)])]
             except DateParserError as exc:
                 error = str(exc)
             except Exception:  # noqa: BLE001
@@ -637,6 +639,13 @@ def build_controller_class():
             self.windows.restore_previous_focus()
 
     return Controller
+
+
+def no_event_note(skipped: list[str]) -> str:
+    note = "No event was recognized in this text, for example because it has no definite day or was cancelled."
+    if skipped:
+        note += f" Not taken for an event: “{skipped[0]}”."
+    return note + " You can still fill in the form."
 
 
 def describe_clash(clash, tz) -> str:

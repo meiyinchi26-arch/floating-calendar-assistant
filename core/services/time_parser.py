@@ -74,7 +74,7 @@ _ZH_SINGLE = _c(r"""
     (?:(?:從|自|於|在|大約|大概|約|抓|預計|預估)\s*)?(?:(?P<p>@PERIOD@)\s*)?(?<![第有\d])(?P<h>@NUM@)\s*""" + _ZH_UNIT % {"s": ""} + r"""(?:\s*(?:左右|前後|上下))?(?![點\d])""")
 _ZH_RANGE = _c(r"""
     (?:(?:從|自|於|在|大約|大概|約|抓|預計|預估)\s*)?(?:(?P<p1>@PERIOD@)\s*)?(?<![第有\d])(?P<h1>@NUM@)\s*""" + _ZH_UNIT_RANGE_T1 % {"s": "1"} + r"""
-    \s*(?:到|至|~|〜|-|–|—)\s*
+    \s*(?:到|至|~|〜|-|–|—)\s*(?:(?:隔天|翌日|隔日|次日)\s*)?
     (?:(?P<p2>@PERIOD@)\s*)?(?P<h2>@NUM@)\s*""" + _ZH_UNIT % {"s": "2"} + r"""(?:\s*(?:左右|前後|上下))?(?![點\d])""")
 _EN_PRE = r"(?:(?<![\w])(?:from|at|around|by|between)\s+|@\s*)?"
 _EN_PERIOD = r"(?:(?P<p>morning|afternoon|evening|night)\s+)?"
@@ -165,9 +165,27 @@ def _clock(hour: int, minute: int) -> Optional[dt.time]:
     return dt.time(hour, minute) if 0 <= hour <= 23 and 0 <= minute <= 59 else None
 
 
+def explicit_next_day(label: str) -> bool:
+    """The day marker belongs to the end of a clock range."""
+    return bool(re.search(r"(?:至|到|~|〜|-|–|—)\s*(?:隔天|翌日|隔日|次日)", label))
+
+
+def overnight(start_hour: int, end_hour: int) -> bool:
+    """Treat only evening to early morning as an implicit change of day."""
+    return 18 <= start_hour <= 23 and 0 <= end_hour <= 8
+
+
 def _resolve_pair(t1: _T, t2: _T, default_period: Optional[str], label: str):
     """Resolve a range; returns (start, end|None, ambiguous, warnings) or None."""
     warnings: list[str] = []
+    if explicit_next_day(label):
+        # The second clock belongs to a different day. Never inherit "evening"
+        # from the start or limit the finish to an early morning hour.
+        first, last = _resolve_one(t1, default_period), _resolve_one(t2, None)
+        if first is None or last is None:
+            return None
+        start, end = _clock(first[0], t1.m), _clock(last[0], t2.m)
+        return (start, end, first[1] or last[1], warnings, first[2]) if start and end else None
     marked1, marked2 = bool(t1.ap or t1.period), bool(t2.ap or t2.period)
     inherited_start = False
     if not marked1 and marked2 and not default_period:
@@ -192,6 +210,9 @@ def _resolve_pair(t1: _T, t2: _T, default_period: Optional[str], label: str):
     start_minutes, end_minutes = h1 * 60 + t1.m, h2 * 60 + t2.m
     if end_minutes <= start_minutes:
         end_explicit = bool(t2.ap or t2.period) and not (marked1 and not marked2)
+        if overnight(h1, h2) and (marked2 or t2.zero or t2.h == 0):
+            start = _clock(h1, t1.m)
+            return (start, _clock(h2, t2.m), amb, warnings, False) if start else None
         if inherited_start and h1 >= 12 and (h1 - 12) * 60 + t1.m < end_minutes:
             h1 -= 12
         elif not end_explicit and h2 + 12 < 24 and (h2 + 12) * 60 + t2.m > start_minutes:
@@ -207,14 +228,16 @@ def _resolve_pair(t1: _T, t2: _T, default_period: Optional[str], label: str):
 # ---------------------------------------------------------------------------
 # HHMM (four digits, no colon): only a time when the context says so
 # ---------------------------------------------------------------------------
-_NUM_L = r"(?<![\d:/#$A-Za-z\-])(?<!\d[.,])"
+_NUM_L = r"(?<![\d/#$A-Za-z\-])(?<!\d[.,])"
 _HHMM_SINGLE = re.compile(_NUM_L + r"(?P<a>\d{4})(?![\d]|[.,:/]\d|-\d|[A-Za-z])")
 _HHMM_RANGE = re.compile(_NUM_L + r"(?P<a>\d{4})\s*(?:-|~|〜|–|—|至|到|to|until)\s*(?P<b>\d{4})(?![\d]|[.,:/]\d|-\d|[A-Za-z])", re.I)
+_LOCATION_FIELD = re.compile(r"(?:地點|場地|地址|(?<![A-Za-z])(?:location|venue|where|address|place))\s*[:：]\s*$", re.I)
+_TIME_FIELD = re.compile(r"(?:時間|時段|(?<![A-Za-z])(?:time|when))\s*[:：]\s*$", re.I)
 _NEG_BEFORE = re.compile(
     r"(?:會議室|教室|辦公室|研究室|實驗室|房|室|樓|棟|號|編號|代號|代碼|碼|案號|專案|單號|序號|工號|員編|分機|電話"
     r"|(?<![A-Za-z])(?:room|rm|no|id|code|project|ticket|ext|tel|phone|zip|fy)\.?|[#$＄￥¥]|NT\$?)\s*[:：#]?\s*$", re.I)
 _NEG_AFTER = re.compile(
-    r"^\s?(?:會議室|教室|辦公室|研究室|實驗室|室|樓|棟|號|年|月|日(?!程|期)|元|塊|人(?!員|事|力|資)|位(?!置)|個|次|筆|件|張"
+    r"^\s?(?:會議室|教室|辦公室|研究室|實驗室|室|樓|棟|號|年(?!度|終|會|初|中|末|假|節)|月|日(?!程|期)|元|塊|人(?!員|事|力|資)|位(?!置)|個|次|筆|件|張"
     r"|公里|公尺|公斤|公分|分鐘|小時|天(?!氣)|km\b|kg\b|cm\b|mm\b|m\b|%|hrs?\b|hours?\b|minutes?\b|mins?\b|days?\b"
     r"|people\b|persons?\b|yuan\b|ntd\b|usd\b|px\b)", re.I)
 _STRONG_BEFORE = re.compile(
@@ -236,6 +259,11 @@ def _looks_like_year(token: str) -> bool:
     return token.startswith("20") and int(token[2:]) % 5 != 0
 
 
+def follows_code_label(prefix: str) -> bool:
+    """Keep the room/code context even when deciding where to split a line."""
+    return bool(_NEG_BEFORE.search(prefix) or _LOCATION_FIELD.search(prefix))
+
+
 def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = None) -> str:
     """Classify a four-digit token: 'neg' (a code/quantity), 'at' (after 在/於), 'pos', or 'unsure'."""
     line_begin = text.rfind("\n", 0, start) + 1
@@ -243,12 +271,20 @@ def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = N
     tail_start = second_end if second_end is not None else end
     line_end = text.find("\n", tail_start)
     after_line = text[tail_start:(line_end if line_end != -1 else len(text))]
-    if _NEG_BEFORE.search(before) or _NEG_AFTER.match(after_line):
+    if follows_code_label(before) or _NEG_AFTER.match(after_line):
+        return "neg"
+    # Accept a colon directly before HHMM only for an explicit time label.
+    if _TIME_FIELD.search(before):
+        return "strong"
+    if before.endswith((":", "：")):
         return "neg"
     if _STRONG_BEFORE.search(before):
         return "strong"
     if _AT_BEFORE.search(before):
         return "at"
+    # A separate time field between a dated clause and an explicit venue.
+    if re.search(r"[,;，]\s*$", before) and re.match(r"\s*[,;，]\s*(?:地點|地址|場地|location)\s*:", after_line, re.I):
+        return "pos"
     if _POS_AFTER.match(after_line):
         return "pos"
     if not text[line_begin:start].strip() and after_line.strip():
@@ -364,7 +400,7 @@ def _handle(kind: str, m: re.Match, default_period: Optional[str]):
         if kind == "hhmm":
             return _clock(t1.h, t1.m), None, amb, warns, t1.h == 0 and t1.m == 0
         t2 = _T(int(m.b[:2]), int(m.b[2:]), exact=True)
-        if (t2.h, t2.m) <= (t1.h, t1.m):
+        if (t2.h, t2.m) <= (t1.h, t1.m) and not overnight(t1.h, t2.h):
             return _clock(t1.h, t1.m), None, True, warns + [
                 f"The end time in “{label}” is not after the start time and was ignored. Please check."], False
         return _clock(t1.h, t1.m), _clock(t2.h, t2.m), amb, warns, False
@@ -401,7 +437,7 @@ def _handle(kind: str, m: re.Match, default_period: Optional[str]):
     return (_clock(r[0], t.m), None, r[1], [], r[2]) if r and _clock(r[0], t.m) else None
 
 
-def find_time(text: str, default_period: Optional[str] = None) -> TimeMatch:
+def find_time(text: str, default_period: Optional[str] = None, *, allow_noon: bool = False) -> TimeMatch:
     """Find the event time in (normalized, date-masked) ``text``.
 
     ``default_period`` ("night"/"morning") comes from words like 今晚 / tonight and disambiguates bare hours.
@@ -421,6 +457,11 @@ def find_time(text: str, default_period: Optional[str] = None) -> TimeMatch:
     result = TimeMatch()
     result.warnings.extend(hhmm_warnings)
     if not found:
+        if allow_noon:
+            noon = re.search(r"中午(?!\s*(?:休息|午休|用餐|吃飯)?\s*(?:之前|之後|前|後|以前|以後|左右|[0-9零一二三四五六七八九十兩]))", text)
+            if noon:
+                result.start, result.text = dt.time(12), noon.group()
+                result.spans.append(noon.span())
         return result
     for span, _, _, _ in found:
         result.spans.append(span)

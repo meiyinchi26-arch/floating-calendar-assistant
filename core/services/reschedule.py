@@ -27,11 +27,15 @@ class Move:
 
 
 _CHANGE = r"(?:改期|延期|順延|延後|提前|異動|變更|更改|更正|修正|調整)"
-_TO = re.compile(r"(?:(?:時間|日期)\s*)?(?:%s(?:至|到|為|成|於)|[改移](?:至|到|為|成|在))" % _CHANGE)
+_TO = re.compile(r"(?:(?:時間|日期)\s*)?(?:%s(?:至|到|為|成|於)|[改移](?:至|到|為|成|在|於))" % _CHANGE)
+_CANCELLED = re.compile(r"(?:已經?|臨時)?取消(?:後|了|並|而)*[\s,，、。;]*$")
+_NO_NAME = re.compile(r"\W*(?:原(?:訂|定|本)?(?:的)?)?(?:會議|活動|課程|開會|行程)?\W*")
 _EN_FROM_TO = re.compile(r"\b(?:(?:has|have|had)\s+been\s+|(?:is|was|were|are)\s+)?(?:rescheduled|moved|postponed|changed|brought\s+forward)"
                          r"\s+from\s+(?P<old>[^\n]+?)\s+to\s+(?=(?P<new>[^\n]+))", re.I)
 _OF_A_PLACE = re.compile(r"(?:地點|地址|場地|會議室|教室|連結|網址|主題|名稱)\s*(?:已|將|也)?\s*$")
-_OLD_LEAD = re.compile(r"(?:原(?:訂|定|本|先|來|為)?(?:會議|活動|開會)?(?:時間|日期)?(?:於|在|為|是)?\s*:?|[由從自於在])\s*$")
+_OLD_LEAD = re.compile(r"(?:原(?:訂|定|本|先|來|為)?(?:會議|活動|開會)?(?:時間|日期)?(?:於|在|為|是)?\s*:?|關於|有關|對於|[由從自於在])\s*$")
+# "(原定1/2遇元旦放假)": the old time in an aside, not followed by the new one.
+_ASIDE = re.compile(r"(?:^|(?<=[\s(（,，。;；、]))原(?:訂|定|本)(?:於|在|為|是)?\s*:?\s*(?P<value>[^\n)）,，。;；]+)", re.M)
 _JUNK = re.compile(r"[\s:,、。;()（）]*")
 _OLD_LINE = re.compile(r"^\W*(?:原(?:訂|定|本|先|來)?(?:的)?(?:會議|活動|開會)?(?:時間|日期)|%s前(?:的)?(?:會議|活動|開會)?(?:時間|日期)?"
                        r"|(?:original|old|previous)\s+(?:date|time))\s*:(?P<value>.+)$" % _CHANGE, re.I)
@@ -59,6 +63,7 @@ class _When:
     end: Optional[dt.time]
     dates: tuple[tuple[int, int], ...]
     times: tuple[tuple[int, int], ...]
+    vague: bool = False        # only "next week" or "end of the month"
 
     @property
     def spans(self) -> list[tuple[int, int]]:
@@ -72,7 +77,7 @@ def _when(text: str, now: dt.datetime) -> _When:
     dates = date_parser.find_date(text, now)
     times = time_parser.find_time(mask_spans(text, dates.spans), dates.period_hint)
     return _When(dates.date, times.start, times.end, tuple(dates.spans) if dates.date else (),
-                 tuple(times.spans) if times.start else ())
+                 tuple(times.spans) if times.start else (), dates.period_only and times.start is None)
 
 
 def _past(when: _When, text: str, now: dt.datetime) -> _When:
@@ -99,11 +104,13 @@ def _complete(old: _When, after: str, new: _When) -> str:
     return after.strip()
 
 
-def _move(old: _When, new: _When) -> Move:
+def _move(old: _When, new: _When) -> Optional[Move]:
+    if old.vague:              # "下週的管理會議，時間調整為 12/29": no day to look for
+        return None
     return Move(old.date, old.start, new.date or old.date, new.start or old.start)
 
 
-def _read_line(line: str, now: dt.datetime) -> Optional[tuple[str, str, Move]]:
+def _read_line(line: str, now: dt.datetime) -> Optional[tuple[str, str, Optional[Move]]]:
     """(the text before the change, the new time and what follows it, the move) or None."""
     english = _EN_FROM_TO.search(line)
     if english:
@@ -117,27 +124,68 @@ def _read_line(line: str, now: dt.datetime) -> Optional[tuple[str, str, Move]]:
         new = _when(after, now)
         if not new or not _JUNK.fullmatch(after[:new.spans[0][0]]):     # "改為線上會議，10:00 開始"
             continue
+        cancelled = _CANCELLED.search(before)                 # "原12/29會議取消，改於12/30 10:00召開管理會議"
+        if cancelled:
+            before = before[:cancelled.start()]
         old = _past(_when(before, now), before, now)
+        named = lexicon.has_event_keyword(mask_spans(after, new.spans))
         if not old:
+            if not cancelled:
+                continue
+            return "" if named and _NO_NAME.fullmatch(before) else before.strip(), after.strip(), None
+        if old.vague and new.date is None:
             continue
         first = old.spans[0][0]
         lead = _OLD_LEAD.search(before[:first])
         last = max(end for _, end in old.spans)
         of = re.match(r"\s*的", before[last:])                # "原定於12/29的管理會議"
         before = mask_spans(before, [*old.spans, (lead.start() if lead else first, first), (last, last + (of.end() if of else 0))])
+        if cancelled and named and _NO_NAME.fullmatch(before):
+            before = ""
         return before.strip(), _complete(old, after, new), _move(old, new)
     return None
 
 
 def read(text: str, now: dt.datetime) -> tuple[str, list[Move]]:
     """``text`` without the old times, and what was moved. A text without such a notice comes back as it is."""
+    aside = _take_aside(text, now)
+    if aside is None:
+        return _read(text, now)
+    rest, old = aside
+    text, moves = _read(rest, now)
+    if len(moves) > 1:
+        return text, moves
+    new = _when(normalize(text), now)
+    return text, [Move(old.date, old.start, new.date, new.start)]
+
+
+def _take_aside(text: str, now: dt.datetime) -> Optional[tuple[str, _When]]:
+    """The text without the time in "(原定1/2遇元旦放假)", and that time; None unless another time is given."""
+    found = list(_ASIDE.finditer(text))
+    if len(found) != 1:
+        return None
+    m = found[0]
+    line_end = text.find("\n", m.end())
+    if _TO.search(text[m.start():line_end if line_end >= 0 else len(text)]):
+        return None                                      # "原訂12/29的管理會議改至12/30" is read as a whole
+    value = m["value"]
+    old = _past(_when(value, now), value, now)
+    if not old or old.vague or value[:old.spans[0][0]].strip():
+        return None
+    left = mask_spans(value, old.spans).strip()
+    rest = text[:m.start()] + (f"原定{left}" if left else "") + text[m.end():]
+    new = _when(normalize(rest), now)
+    return (rest, old) if new.date is not None else None
+
+
+def _read(text: str, now: dt.datetime) -> tuple[str, list[Move]]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     found = {i: f for i, raw in enumerate(lines) if (f := _read_line(normalize(raw), now))}
     for i, (before, after, _) in found.items():
         # Several events are told apart by lines that start with a time.
         lines[i] = f"{before} {after}".strip() if len(found) == 1 else f"{after} {before}".strip()
     if found:
-        return "\n".join(lines), [move for *_, move in found.values()]
+        return "\n".join(lines), [move for *_, move in found.values() if move]
     # The old and the new time on lines of their own.
     old_at = [(i, m) for i, raw in enumerate(lines) if (m := _OLD_LINE.match(normalize(raw)))]
     if len(old_at) != 1:
