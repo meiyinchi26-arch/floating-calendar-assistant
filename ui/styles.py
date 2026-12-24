@@ -14,6 +14,9 @@ QLabel { color: #1f2328; font-family: "Segoe UI Variable", "Segoe UI", sans-seri
 #hint { color: #9a6700; font-size: 11px; }
 #conflict { color: #9a6700; background: #fff8e6; border: 1px solid #f0d28a; border-radius: 6px; padding: 5px 8px;
             font-size: 12px; }
+#similar { background: #eef6fc; border: 1px solid #b5d6f0; border-radius: 6px; }
+#similar QLabel, #similar QRadioButton, #similar QCheckBox { color: #1f2328; font-size: 12px; }
+#similar QRadioButton:disabled { color: #9aa1a9; }
 #note { color: #656d76; font-size: 11px; }
 QPlainTextEdit, QLineEdit, QSpinBox {
     background: #f2f3f5; border: 1px solid #e3e5e8; border-radius: 6px;
@@ -27,6 +30,7 @@ QComboBox::drop-down { border: none; width: 26px; }
 QComboBox QAbstractItemView { background: white; color: #1f2328; border: 1px solid #d8dbe0;
             selection-background-color: #e5f1fb; selection-color: #1f2328; outline: 0; }
 QPlainTextEdit:focus, QLineEdit:focus, QSpinBox:focus { border: 1px solid #0f6cbd; background: white; }
+QPlainTextEdit:disabled, QLineEdit:disabled, QSpinBox:disabled { color: #9aa1a9; background: #f7f7f8; }
 *[ambiguous="true"] { border: 1px solid #c77700; background: #fff8e6; }
 *[invalid="true"] { border: 1px solid #c62828; background: #fff5f5; }
 *[defaulted="true"] { border: 1px dashed #c77700; }

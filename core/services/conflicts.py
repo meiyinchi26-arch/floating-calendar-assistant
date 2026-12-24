@@ -31,6 +31,7 @@ class Clash:
     end: dt.datetime          # exclusive
     all_day: bool = False
     calendar: str = ""
+    event_id: str = field(default="", compare=False)
 
     @property
     def same_text(self) -> bool:
@@ -104,7 +105,7 @@ def read_item(item: dict, calendar: str, tz: dt.tzinfo) -> Optional[Clash]:
     end, _ = _moment(item.get("end") or {}, tz)
     if start is None or end is None or end <= start:
         return None
-    return Clash((item.get("summary") or "").strip(), start, end, all_day, calendar)
+    return Clash((item.get("summary") or "").strip(), start, end, all_day, calendar, item.get("id", ""))
 
 
 def find(drafts: Iterable[tuple[int, CalendarEvent]], existing: Iterable[Clash], tz: dt.tzinfo,

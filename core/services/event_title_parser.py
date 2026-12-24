@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from core.services import lexicon
+from core.services.reschedule import clean_name
 from core.services.text_preprocessor import tidy
 
 TITLE_MAX = 50
@@ -65,7 +66,7 @@ def _truncate(s: str) -> str:
 
 def headline_title(line: str) -> str:
     """A name line kept as written ("LOOK! KEELUNG｜基隆不打羊！17 公尺聖誕樹光影展"): only edges trimmed, long ones cut."""
-    return _truncate(tidy(line).strip(" \t-–—:：、·•*"))
+    return _truncate(clean_name(tidy(line).strip(" \t-–—:：、·•*"), notice=True))
 
 
 def _reliable_guess(s: str) -> bool:
@@ -107,7 +108,7 @@ def extract_bracket_title(remaining: str) -> Optional[TitleResult]:
     if not m:
         return None
     written = clean_clause(m["name"])
-    name = clean_clause(_NOTICE_WORD.sub("", written))
+    name = clean_name(clean_clause(_NOTICE_WORD.sub("", written)), notice=True)
     if name.endswith("開會") and lexicon.has_event_keyword(name[:-2]):       # "管理會議開會通知"
         name = clean_clause(name[:-2])
     if not lexicon.has_event_keyword(name):
@@ -134,7 +135,7 @@ def extract_title(remaining: str) -> TitleResult:
     if split and split.start() > 0:  # "meet with WSP to discuss X" -> title / description
         extras.insert(0, title_clause[split.end():])
         title_clause = title_clause[:split.start()]
-    title_clause = clean_clause(title_clause)
+    title_clause = clean_name(clean_clause(title_clause))
 
     reliable = lexicon.has_event_keyword(title_clause)
     if not reliable and not _reliable_guess(title_clause):

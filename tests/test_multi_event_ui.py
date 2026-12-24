@@ -350,6 +350,8 @@ class CalendarsApi:
 
     def list(self, **kw):
         if "calendarId" not in kw:
+            if kw.get("minAccessRole") == "writer":
+                return NS(execute=lambda: {"items": []})
             return NS(execute=lambda: {"items": [{"id": "w", "summary": "Work", "accessRole": "reader"}]})
         self.listed.append(kw)
         return NS(execute=lambda: {"items": [{"summary": "週會", "start": {"dateTime": "2026-11-20T09:30:00+08:00"},

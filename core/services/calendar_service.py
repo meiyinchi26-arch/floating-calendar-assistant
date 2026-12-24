@@ -1,4 +1,4 @@
-"""Google Calendar API: list calendars and create events (Events.insert) without duplicates.
+"""Google Calendar API: list calendars, create events (Events.insert) without duplicates and move existing ones.
 
 Duplicate protection: every creation attempt uses a client-chosen event id derived from the event
 content plus a per-capture nonce. Retrying after a timeout re-sends the *same* id, so if the first
@@ -57,6 +57,17 @@ class CreatedEvent:
     event_id: str
     html_link: str
     already_existed: bool = False
+    updated: bool = False          # an event that was there got a new time
+
+
+@dataclass(frozen=True)
+class Update:
+    """Give this event the time and place of a draft instead of creating a new one."""
+    calendar_id: str
+    event_id: str
+    etag: str                      # of the event as the user saw it
+    notify: bool = False           # let Google e-mail the guests
+    minutes: Optional[int] = None  # its length, used when the draft has no end time
 
 
 def make_event_id(event: CalendarEvent, calendar_id: str, nonce: str) -> str:
@@ -267,11 +278,68 @@ class CalendarService:
                 return self._existing(calendar_id, event_id)
             raise self._translate(exc) from exc
 
+    def update_event(self, event: CalendarEvent, update: Update, *, timezone: str = config.DEFAULT_TIMEZONE,
+                     default_duration_minutes: int = config.DEFAULT_DURATION_MINUTES) -> CreatedEvent:
+        """Move an existing event to the time of ``event``, and to its place if it has one. Nothing else is changed.
+
+        Only if the event is still as the user saw it (its etag). Trying again after a lost answer is safe.
+        """
+        tz = get_timezone(timezone)
+        wanted = build_event_body(event, timezone, update.minutes or default_duration_minutes)
+        # Between all-day and timed the other kind of value has to be cleared.
+        cleared = {"date": None, "dateTime": None, "timeZone": None}
+        body = {"start": {**cleared, **wanted["start"]}, "end": {**cleared, **wanted["end"]}}
+        if "location" in wanted:
+            body["location"] = wanted["location"]
+
+        def request() -> Any:
+            req = self._api().events().patch(calendarId=update.calendar_id, eventId=update.event_id, body=body,
+                                             sendUpdates="all" if update.notify else "none")
+            req.headers["If-Match"] = update.etag
+            return req
+
+        try:
+            if not update.etag:
+                raise CalendarError("The event to change could not be identified. Please try again.")
+            got = self._call(request)
+        except CalendarError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            status = _status_of(exc)
+            if status == 412:            # changed since: by someone else, or by an earlier attempt whose answer was lost
+                got = self._if_moved(update, wanted, tz)
+                if got is None:
+                    raise CalendarError("The event was changed in Google Calendar in the meantime, so it was left as it is. "
+                                        "Please check it and try again.") from exc
+            elif status in (404, 410):
+                raise CalendarError("The event to change is no longer in Google Calendar. "
+                                    "Choose “Create a new event” instead.") from exc
+            else:
+                raise self._translate(exc) from exc
+        return CreatedEvent(got.get("id", update.event_id), got.get("htmlLink", ""), updated=True)
+
+    def _if_moved(self, update: Update, wanted: dict, tz: dt.tzinfo) -> Optional[dict]:
+        """The event if it already has the wanted time and place."""
+        def moment(value: dict) -> Any:
+            if value.get("dateTime"):
+                at = dt.datetime.fromisoformat(value["dateTime"].replace("Z", "+00:00"))
+                return at if at.tzinfo else at.replace(tzinfo=tz)
+            return value.get("date")
+
+        try:
+            got = self._call(lambda: self._api().events().get(calendarId=update.calendar_id, eventId=update.event_id))
+        except Exception as exc:  # noqa: BLE001
+            raise self._translate(exc) from exc
+        same = got.get("status") != "cancelled" and all(moment(got.get(k) or {}) == moment(wanted[k]) for k in ("start", "end")) \
+            and wanted.get("location", got.get("location")) == got.get("location")
+        return got if same else None
+
     def create_events(self, items: list[tuple[int, CalendarEvent]], calendar_id: str = "primary", *, nonce: str,
                       timezone: str = config.DEFAULT_TIMEZONE,
                       default_duration_minutes: int = config.DEFAULT_DURATION_MINUTES,
-                      on_result: Optional[Callable[["BatchResult"], None]] = None) -> list[BatchResult]:
-        """Create several events one by one. One failure never stops or undoes the others.
+                      on_result: Optional[Callable[["BatchResult"], None]] = None,
+                      updates: Optional[dict[int, Update]] = None) -> list[BatchResult]:
+        """Create several events one by one, or change an existing one for the keys in ``updates``. One failure never stops or undoes the others.
 
         ``items`` are (key, event); the key is stable across retries and is part of the idempotency id, so
         pressing Confirm again after a partial failure cannot duplicate events that did get created
@@ -291,8 +359,12 @@ class CalendarService:
                 record(BatchResult(key, error=stop_message, needs_signin=True, attempted=False))
                 continue
             try:
-                created = self.create_event(event, calendar_id, nonce=f"{nonce}:{key}", timezone=timezone,
-                                            default_duration_minutes=default_duration_minutes)
+                if updates and key in updates:
+                    created = self.update_event(event, updates[key], timezone=timezone,
+                                                default_duration_minutes=default_duration_minutes)
+                else:
+                    created = self.create_event(event, calendar_id, nonce=f"{nonce}:{key}", timezone=timezone,
+                                                default_duration_minutes=default_duration_minutes)
                 record(BatchResult(key, created=created))
             except CalendarAuthError as exc:
                 stop_message = str(exc)

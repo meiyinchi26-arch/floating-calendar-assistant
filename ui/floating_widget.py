@@ -8,13 +8,15 @@ from typing import Optional
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QIcon, QKeyEvent
 from PySide6.QtWidgets import (
-    QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
 import config
 from core.models.calendar_event import CalendarEvent
+from core.services.calendar_service import Update
 from core.services.event_validator import ValidationResult
+from core.services.similar import Match
 from ui.event_preview import EventPreview
 from ui.styles import STYLESHEET, DropDown
 
@@ -26,18 +28,20 @@ class AppState(Enum):
     READY = "Ready for review"
     MISSING_INFO = "Missing information"
     CREATING = "Creating event…"
+    UPDATING = "Updating event…"
     SUCCESS = "Event created"
+    UPDATED = "Event updated"
     ERROR = "Error"
 
 
 _STATE_COLORS = {
     AppState.IDLE: "#9aa1a9", AppState.CAPTURING: "#0f6cbd", AppState.PARSING: "#0f6cbd",
     AppState.READY: "#2e7d32", AppState.MISSING_INFO: "#c77700", AppState.CREATING: "#0f6cbd",
-    AppState.SUCCESS: "#2e7d32", AppState.ERROR: "#c62828",
+    AppState.UPDATING: "#0f6cbd", AppState.UPDATED: "#2e7d32", AppState.SUCCESS: "#2e7d32", AppState.ERROR: "#c62828",
 }
 
 
-_DONE = ("created", "exists")
+_DONE = ("created", "exists", "updated")
 
 
 @dataclass
@@ -49,11 +53,15 @@ class _Slot:
     bad: list[str] = field(default_factory=list)
     ack: bool = False
     included: bool = True
-    status: str = ""              # "" | "created" | "exists" | "failed" | "skipped"
+    status: str = ""              # "" | "created" | "exists" | "updated" | "failed" | "skipped"
     message: str = ""
     link: str = ""
     result: Optional[ValidationResult] = None
     conflicts: list[str] = field(default_factory=list)   # what is already at the same time, as shown
+    conflict_ids: list[str] = field(default_factory=list)   # their event ids
+    similar: list[tuple[Match, str]] = field(default_factory=list)   # events it may be a new time for, with their text
+    move: Optional[Match] = None  # the one the user chose to move; None = create a new event
+    notify: bool = False          # e-mail the guests of the moved event
 
     @property
     def done(self) -> bool:
@@ -62,6 +70,13 @@ class _Slot:
     @property
     def pending(self) -> bool:
         return self.included and not self.done
+
+    @property
+    def clashes(self) -> list[str]:
+        """The conflicts, without the event that is about to be moved away."""
+        if self.move is None or len(self.conflict_ids) != len(self.conflicts):
+            return self.conflicts
+        return [text for text, event_id in zip(self.conflicts, self.conflict_ids) if event_id != self.move.event_id]
 
 
 _SHADOW_MARGIN = 16   # transparent margin around the card (room for the drop shadow)
@@ -189,6 +204,25 @@ class FloatingWidget(QWidget):
         self._conflict_label.hide()
         right.addWidget(self._conflict_label)
         self._unchecked: list[str] = []
+        self._similar_box = QFrame(objectName="similar")
+        similar = QVBoxLayout(self._similar_box)
+        similar.setContentsMargins(8, 6, 8, 6)
+        similar.setSpacing(4)
+        self._similar_label = QLabel()
+        self._similar_label.setWordWrap(True)
+        similar.addWidget(self._similar_label)
+        self._similar_options = QVBoxLayout()
+        self._similar_options.setSpacing(4)
+        similar.addLayout(self._similar_options)
+        self._similar_group: Optional[QButtonGroup] = None
+        self._similar_note = QLabel()
+        self._similar_note.setWordWrap(True)
+        similar.addWidget(self._similar_note)
+        self._notify_box = QCheckBox()
+        self._notify_box.toggled.connect(self._on_notify_toggled)
+        similar.addWidget(self._notify_box)
+        self._similar_box.hide()
+        right.addWidget(self._similar_box)
 
         google_row = QHBoxLayout()
         self._google_dot = QLabel("●")
@@ -237,6 +271,7 @@ class FloatingWidget(QWidget):
         self._locked = False   # True while creating / after success: Confirm stays disabled
         self._link = ""
         self._last_valid = False
+        self._default_duration = 60
         self._slots: list[_Slot] = []
         self._current = -1
         self._loading = False
@@ -248,7 +283,9 @@ class FloatingWidget(QWidget):
         self._status.setText(f"{state.value} — {detail}" if detail else state.value)
 
     def set_default_duration(self, minutes: int) -> None:
-        self.preview.set_default_duration(minutes)
+        self._default_duration = minutes
+        moving = 0 <= self._current < len(self._slots) and self._slots[self._current].move is not None
+        self.preview.set_default_duration(self._duration(self._slots[self._current]) if moving else minutes)
 
     def set_guest_provider(self, provider) -> None:
         self.preview.set_guest_provider(provider)
@@ -311,6 +348,8 @@ class FloatingWidget(QWidget):
         multi_h = (16 + min(rows, 12) * 28 + 8 + 34 + 12) if rows else 0
         left_need = 20 + self._text.minimumHeight() + multi_h + max(det_h, 0) + 30
         right_need = (self.preview.sizeHint().height() + 8 + self._ack_box.sizeHint().height()) if self.preview.isVisibleTo(self) else 0
+        if self._similar_box.isVisibleTo(self):
+            right_need += self._similar_box.layout().totalHeightForWidth(left_w) + 12
         self._list.setMinimumHeight(0)
         need = max(chrome + max(left_need, right_need) + 12, int(self.width() * MIN_ASPECT))
         target = max(self.minimumHeight(), min(need, area.height()))
@@ -345,6 +384,7 @@ class FloatingWidget(QWidget):
         self._source_label.hide()
         self._unchecked = []
         self._conflict_label.hide()
+        self._similar_box.hide()
 
     def _store_current(self) -> None:
         if not (0 <= self._current < len(self._slots)) or self._loading:
@@ -366,6 +406,7 @@ class FloatingWidget(QWidget):
     def _load(self, row: int) -> None:
         slot = self._slots[row]
         self._loading = True
+        self.preview.set_moving(slot.move is not None, self._duration(slot))
         self.preview.set_event(slot.event)
         self.preview.set_acknowledged(slot.ack)
         self._loading = False
@@ -373,6 +414,7 @@ class FloatingWidget(QWidget):
         self._remove_btn.setEnabled(not slot.done and not self._locked)
         self._copy_btn.setEnabled(not self._locked)
         self._show_conflicts()
+        self._show_similar()
 
     def _rebuild_list(self) -> None:
         self._loading = True
@@ -418,14 +460,20 @@ class FloatingWidget(QWidget):
         else:
             icon = "✓"
         text = f"{icon}  {date}  {when}  {e.title or '(no title)'}"
-        if slot.pending and slot.conflicts:
+        if slot.pending and slot.clashes:
             text += "  ⚠ overlap"
+        if slot.pending and slot.move is not None:
+            text += "  ↻ moves the existing one"
+        elif slot.pending and slot.similar:
+            text += "  ↻ similar event"
         if slot.status == "failed" and slot.message:
             text += f"   — failed: {slot.message}"
         elif slot.status == "skipped":
             text += "   — not sent"
         elif slot.status == "exists":
             text += "   — already existed"
+        elif slot.status == "updated":
+            text += "   — existing event moved"
         return text
 
     def _on_row_changed(self, row: int) -> None:
@@ -539,15 +587,18 @@ class FloatingWidget(QWidget):
             else:
                 self.set_state(AppState.READY, f"please check the highlighted {confirms[0]} and tick the box")
         elif many:
-            self.set_state(AppState.READY, f"{len(pending)} events ready to create")
+            self.set_state(AppState.READY, f"{len(pending)} events ready to create" if not any(s.move for s in pending)
+                           else f"{len(pending)} events ready")
         else:
             self.set_state(AppState.READY, "; ".join(warnings) or "review and confirm")
 
     # -- conflicts ----------------------------------------------------------------------
-    def set_conflicts(self, found: dict[int, list[str]], unchecked: list[str]) -> None:
+    def set_conflicts(self, found: dict[int, list[str]], unchecked: list[str],
+                      event_ids: Optional[dict[int, list[str]]] = None) -> None:
         """What is already in the calendars (or in this text) at the same time as each event, already worded."""
         for slot in self._slots:
             slot.conflicts = list(found.get(slot.key, []))
+            slot.conflict_ids = list((event_ids or {}).get(slot.key, []))
         self._unchecked = list(unchecked)
         self._refresh_labels()
         self._show_conflicts()
@@ -557,7 +608,7 @@ class FloatingWidget(QWidget):
 
     def _show_conflicts(self) -> None:
         slot = self._slots[self._current] if 0 <= self._current < len(self._slots) else None
-        lines = slot.conflicts if slot is not None and slot.pending else []
+        lines = slot.clashes if slot is not None and slot.pending else []
         text = ""
         if lines:
             shown = lines[:3] + ([f"and {len(lines) - 3} more"] if len(lines) > 3 else [])
@@ -567,14 +618,121 @@ class FloatingWidget(QWidget):
         self._conflict_label.setText(text)
         self._conflict_label.setVisible(bool(text))
 
+    # -- events with a similar name: move one of them instead of creating another ---------------
+    def set_similar(self, found: dict[int, list[tuple[Match, str]]]) -> None:
+        """Events each draft may be a new time for, with their text. A choice already made is kept."""
+        for slot in self._slots:
+            if slot.done:
+                continue
+            before = slot.similar
+            slot.similar = list(found.get(slot.key, []))
+            if slot.move is not None:
+                now = next((m for m, _ in slot.similar if m.id == slot.move.id), None)
+                if now is None:
+                    slot.similar.insert(0, next(s for s in before if s[0].id == slot.move.id))
+                elif now.editable:
+                    slot.move = now
+                else:
+                    slot.move, slot.notify = None, False
+        if 0 <= self._current < len(self._slots):
+            slot = self._slots[self._current]
+            self.preview.set_moving(slot.move is not None, self._duration(slot))
+        self._refresh_labels()
+        self._confirm.setText(self._confirm_text())
+        self._show_conflicts()
+        self._show_similar()
+        self._fit(grow_only=True)
+
+    def similar_to(self, key: int) -> list[str]:
+        return next(([text for _, text in s.similar] for s in self._slots if s.key == key), [])
+
+    def updates(self) -> dict[int, Update]:
+        """The pending events that move an existing one."""
+        return {s.key: Update(s.move.calendar_id, s.move.event_id, s.move.etag, s.notify, s.move.minutes)
+                for s in self._slots if s.pending and s.move is not None}
+
+    def _duration(self, slot: _Slot) -> int:
+        """A moved event keeps its length unless the text gives an end time."""
+        return (slot.move.minutes if slot.move is not None else None) or self._default_duration
+
+    def _show_similar(self) -> None:
+        slot = self._slots[self._current] if 0 <= self._current < len(self._slots) else None
+        while self._similar_options.count():
+            old = self._similar_options.takeAt(0).widget()
+            old.hide()
+            old.deleteLater()
+        if self._similar_group is not None:
+            self._similar_group.deleteLater()
+            self._similar_group = None
+        if slot is None or not slot.pending or not slot.similar:
+            self._similar_box.hide()
+            return
+        movable = [(m, text) for m, text in slot.similar if m.editable]
+        others = [text for m, text in slot.similar if not m.editable]
+        lines = ["A similar event is already in your calendar. Was it moved?"] if movable else []
+        lines += [f"{text} looks similar, but someone else organizes it: only they can move it." for text in others]
+        self._similar_label.setText("\n".join(lines))
+        if movable:
+            taken = {s.move.id for s in self._slots if s is not slot and s.move is not None}
+            self._similar_group = QButtonGroup(self)
+            self._add_option("Create a new event", None, slot)
+            for match, text in movable:
+                used = match.id in taken
+                self._add_option(f"Move {text}" + ("\nonly this one of the series" if match.recurring else "")
+                                 + ("\nalready chosen for another event" if used else ""), match, slot, not used)
+        self._similar_box.setEnabled(not self._locked)
+        self._show_move_details(slot)
+        self._similar_box.show()
+
+    def _add_option(self, text: str, match: Optional[Match], slot: _Slot, enabled: bool = True) -> None:
+        # Qt does not wrap the text of a radio button: the time goes on a line of its own.
+        button = QRadioButton(text.replace(" (", "\n(", 1).replace("&", "&&"))
+        button.setToolTip(text)
+        button.setEnabled(enabled)
+        button.setChecked(match.id == slot.move.id if match is not None and slot.move is not None else match is slot.move)
+        button.toggled.connect(lambda on: self._choose(slot, match) if on else None)
+        self._similar_group.addButton(button)
+        self._similar_options.addWidget(button)
+
+    def _show_move_details(self, slot: _Slot) -> None:
+        moving = slot.move is not None
+        self._similar_note.setText("Only its time changes, and its location if one is filled in above.")
+        self._similar_note.setVisible(moving)
+        guests = slot.move.guests if moving else 0
+        self._notify_box.blockSignals(True)
+        self._notify_box.setText(f"E-mail its {guests} guest{'s' if guests != 1 else ''} about the change")
+        self._notify_box.setChecked(slot.notify)
+        self._notify_box.blockSignals(False)
+        self._notify_box.setVisible(guests > 0)
+
+    def _choose(self, slot: _Slot, match: Optional[Match]) -> None:
+        if self._locked or slot.done:
+            return
+        slot.move, slot.notify = match, False
+        self.preview.set_moving(match is not None, self._duration(slot))
+        self.preview.refresh_default_end()
+        self._store_current()
+        self._refresh_labels()
+        self._show_conflicts()
+        self._show_move_details(slot)
+        self._fit(grow_only=True)
+        self.edited.emit()
+
+    def _on_notify_toggled(self, on: bool) -> None:
+        if 0 <= self._current < len(self._slots):
+            self._slots[self._current].notify = on
+
     def _confirm_text(self) -> str:
         pending = [s for s in self._slots if s.pending]
+        moves = len([s for s in pending if s.move is not None])
         if len(self._slots) <= 1:
-            return "Confirm"
+            return "Update event" if moves else "Confirm"
         if not pending and any(s.done for s in self._slots):
             return "Done"
         if any(s.done or s.status in ("failed", "skipped") for s in self._slots):
-            return f"Create remaining ({len(pending)})"
+            return f"{'Send' if moves else 'Create'} remaining ({len(pending)})"
+        if moves:
+            return f"Create {len(pending) - moves}, update {moves}" if moves < len(pending) else f"Update {moves} events"
         return f"Create {len(pending)} events"
 
     def show_parse_error(self, message: str) -> None:
@@ -631,8 +789,10 @@ class FloatingWidget(QWidget):
         self._list.setEnabled(False)
         self._remove_btn.setEnabled(False)
         self._copy_btn.setEnabled(False)
-        count = len([s for s in self._slots if s.pending])
-        self.set_state(AppState.CREATING, "sending to Google Calendar" if count <= 1
+        self._similar_box.setEnabled(False)
+        pending = [s for s in self._slots if s.pending]
+        count = len(pending)
+        self.set_state(AppState.UPDATING if pending and all(s.move for s in pending) else AppState.CREATING, "sending to Google Calendar" if count <= 1
                        else f"sending {count} events to Google Calendar")
 
     def show_create_progress(self, done: int, total: int) -> None:
@@ -660,13 +820,18 @@ class FloatingWidget(QWidget):
             self._open_link.setVisible(bool(self._link))
             self._cancel.setText("Close")
             existing = [s for s in created if s.status == "exists"]
-            if len(created) == 1:
+            moved = [s for s in created if s.status == "updated"]
+            if len(created) == 1 and moved:
+                text = "the existing event was moved; no second one was created"
+            elif moved:
+                text = f"{len(created) - len(moved)} events added, {len(moved)} existing moved in your Google Calendar"
+            elif len(created) == 1:
                 text = ("this event already existed; no duplicate was created" if existing
                         else "added to your Google Calendar")
             else:
                 text = f"{len(created)} events added to your Google Calendar" + (
                     f" ({len(existing)} already existed; not duplicated)" if existing else "")
-            self.set_state(AppState.SUCCESS, text)
+            self.set_state(AppState.UPDATED if moved and len(moved) == len(created) else AppState.SUCCESS, text)
             self._confirm.setText(self._confirm_text())
             self._confirm.setEnabled(False)
         else:
@@ -675,7 +840,8 @@ class FloatingWidget(QWidget):
             self._confirm.setText(self._confirm_text())
             self._confirm.setEnabled(self._last_valid)
             first = next((s.message for s in failed if s.message), "")
-            self.set_state(AppState.ERROR, f"{len(created)} created, {len(failed)} not created"
+            word = "done" if any(s.move for s in self._slots) else "created"
+            self.set_state(AppState.ERROR, f"{len(created)} {word}, {len(failed)} not {word}"
                            + (f": {first}" if first else "") + ". Press the button to retry the rest.")
         if 0 <= self._current < len(self._slots):
             self._load(self._current)

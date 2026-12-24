@@ -31,6 +31,7 @@ class EventPreview(QWidget):
         self._warnings: list[str] = []
         self._confidence = 0.0
         self._default_duration = 60
+        self._moving = False
 
         self.title = QLineEdit()
         self.date = QLineEdit(placeholderText="YYYY-MM-DD")
@@ -153,6 +154,20 @@ class EventPreview(QWidget):
     def set_default_duration(self, minutes: int) -> None:
         """Duration used to suggest an end time when a start time is typed or changed."""
         self._default_duration = minutes
+
+    def set_moving(self, moving: bool, duration: int) -> None:
+        """An existing event gets this time and place: its other fields stay as they are, so they cannot be edited."""
+        self._moving, self._default_duration = moving, duration
+        for widget in (self.title, self.guests, self.description, self.reminder, self.color):
+            widget.setEnabled(not moving)
+        self._sync_guests()
+        self._refresh_hint()
+
+    def refresh_default_end(self) -> None:
+        """Apply the default length again, if the end time comes from it."""
+        if "end_time" in self._defaulted:
+            self._apply_default_end()
+            self._refresh_hint()
 
     def set_event(self, event: CalendarEvent) -> None:
         """Populate the form without emitting ``changed``."""
@@ -301,7 +316,7 @@ class EventPreview(QWidget):
         self.end.blockSignals(False)
 
     def _sync_guests(self) -> None:
-        self.invite.setEnabled(bool(self.guests.text().strip()))
+        self.invite.setEnabled(bool(self.guests.text().strip()) and not self._moving)
 
     def _sync_all_day(self) -> None:
         enabled = not self.all_day.isChecked()
@@ -311,8 +326,9 @@ class EventPreview(QWidget):
     def _refresh_hint(self) -> None:
         parts = []
         if "end_time" in self._defaulted:
-            parts.append("End time was not in the text: default duration applied")
-        if "reminder" in self._defaulted:
+            parts.append("End time was not in the text: " + ("the event keeps its length" if self._moving
+                                                             else "default duration applied"))
+        if "reminder" in self._defaulted and not self._moving:
             parts.append("default reminder applied")
         self.hint.setText(" · ".join(parts) + ("." if parts else ""))
         self.hint.setVisible(bool(parts))
