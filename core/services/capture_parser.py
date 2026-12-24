@@ -7,8 +7,8 @@ import re
 
 from core import config
 from core.models.calendar_event import CalendarEvent
-from core.services import lexicon, timeline_parser
-from core.services.text_preprocessor import normalize
+from core.services import event_parser, lexicon, timeline_parser
+from core.services.text_preprocessor import CHOICE_SEPARATOR, normalize
 
 log = logging.getLogger(__name__)
 
@@ -31,11 +31,26 @@ def _actionable(event: CalendarEvent) -> bool:
         return False
     if event.start_time is not None or event.is_all_day:
         return True
+    if "start_time" in event.ambiguous_fields and lexicon.has_event_keyword(title):
+        return True
     # Without a clock, require an event or task cue. A calendar date alone is weak
     # evidence: chat, minutes, reference numbers and weather often contain dates.
     if event.date is None or re.search(r"(?:會議紀錄|會議記錄|議事錄).*(?:已|寄出|送達)", title):
         return False
     return lexicon.has_event_keyword(title) or bool(_TASK.search(title))
+
+
+def _location_choices(event: CalendarEvent) -> None:
+    """Wait until the timeline has assigned any separate location line to its meeting."""
+    places = CHOICE_SEPARATOR.split(event.location)
+    if len(places) < 2 or not all(place.strip() for place in places):
+        return
+    note = "候選地點：" + event.location
+    event.description = "\n".join(filter(None, (event.description, note)))
+    event.location = ""
+    event.ambiguous_fields.add("location")
+    event.warnings.append("Choose one of the proposed locations.")
+    event_parser.finalize(event)
 
 
 def _rollover(event: CalendarEvent, minutes: int) -> None:
@@ -75,6 +90,7 @@ def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
             at = event.start_time.strftime(" at %H:%M") if event.start_time else ""
             notices.append(f"End marker{at} has no matching start. No event was added for it.")
         elif _actionable(event):
+            _location_choices(event)
             _rollover(event, duration_minutes)
             drafts.append(event)
 

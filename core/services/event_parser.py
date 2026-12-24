@@ -14,7 +14,7 @@ from typing import Optional
 from core import config
 from core.models.calendar_event import CalendarEvent
 from core.services import contact_parser, date_parser, event_title_parser, lexicon, location_parser, time_parser
-from core.services.text_preprocessor import mask_spans, normalize
+from core.services.text_preprocessor import choice_span, mask_spans, normalize
 
 log = logging.getLogger(__name__)
 
@@ -137,6 +137,10 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
     dates = date_parser.find_date(work, now)
     work = mask_spans(work, dates.spans)
     warnings.extend(dates.warnings)
+    choices = []
+    if dates.alternatives:
+        days = "、".join(day.isoformat() for day in dates.alternatives)
+        choices.append(f"候選日期：{dates.text}（{days}）")
 
     all_day = lexicon.ALL_DAY_RE.search(work)
     if all_day:
@@ -152,9 +156,14 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
         times, several_days_all_day = _times_over_days(work, dates, times, warnings)
         if several_days_all_day:
             daily_hours = found_times.text          # kept in the description: "10:00AM ~ 6:00PM"
+    options = choice_span(work, times.spans)
+    if options and not all_day:
+        choices.append("候選時間：" + work[options[0]:times.spans[-1][1]].strip())
+        times = time_parser.TimeMatch(spans=[options], ambiguous=True,
+                                      warnings=["Choose a proposed time and check AM/PM."])
     work = mask_spans(work, times.spans)
     warnings.extend(times.warnings)
-    if dates.all_day_hint and not all_day and not (times.start or times.end):
+    if dates.all_day_hint and not options and not all_day and not (times.start or times.end):
         period_all_day = True          # "月底前完成專案": no time of day, so an all-day event (flagged for confirmation)
     if all_day and (times.start or times.end):
         warnings.append("Marked all-day; the time found in the text was ignored.")
@@ -182,7 +191,7 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
     if title.title and not title.reliable:
         warnings.append("No event keyword found; the title was guessed from the remaining text.")
 
-    description = "\n".join(part for part in (title.description, *dict.fromkeys(u for u, _ in urls)) if part)
+    description = "\n".join(part for part in (*choices, title.description, *dict.fromkeys(u for u, _ in urls)) if part)
     if guests:
         warnings.append(f"Found {len(guests)} e-mail address(es) in the text and added them as guests. "
                         "Remove any you do not want to invite.")

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from core.services.text_preprocessor import mask_spans, zh_to_int
+from core.services.text_preprocessor import choice_span, mask_spans, zh_to_int
 
 log = logging.getLogger(__name__)
 
@@ -465,6 +465,7 @@ class DateMatch:
     all_day_hint: bool = False
     end_date: Optional[dt.date] = None   # "12/20-12/22", "12月20日至22日": the last day
     end_text: str = ""
+    alternatives: tuple[dt.date, ...] = ()
     separator_at: int = -1               # where "-" / "到" between the two days is; times before it belong to the first
 
 
@@ -561,6 +562,15 @@ def find_date(text: str, now: dt.datetime) -> DateMatch:
             continue
         resolved.append((res, label, (start, end)))
     if not resolved:
+        return result
+
+    options = choice_span(text, [span for _, _, span in resolved])
+    if options:
+        result.alternatives = tuple(res.date for res, _, _ in resolved)
+        result.text = text[options[0]:resolved[-1][2][1]].strip()
+        result.spans.append(options)
+        result.ambiguous = True
+        result.warnings.append("Choose one of the proposed dates.")
         return result
 
     span_range = _date_range(text, resolved, hints)

@@ -20,6 +20,22 @@ def normalize(text: str) -> str:
     return s.strip()
 
 
+CHOICE_SEPARATOR = re.compile(r"或(?:是|者)?|還是|\bor\b", re.I)
+_CHOICE_SUFFIX = re.compile(r"[ \t]*(?:(?:都|皆|均)(?:可以|可|行)|擇一)")
+
+
+def choice_span(text: str, spans: list[tuple[int, int]]) -> Optional[tuple[int, int]]:
+    """Consume only alternatives of one recognized type, never an unrelated 或 in a title."""
+    if len(spans) < 2:
+        return None
+    for (_, end), (start, _) in zip(spans, spans[1:]):
+        if not CHOICE_SEPARATOR.fullmatch(text[end:start].strip(" \t")):
+            return None
+    end = spans[-1][1]
+    suffix = _CHOICE_SUFFIX.match(text, end)
+    return spans[0][0], suffix.end() if suffix else end
+
+
 def mask_spans(text: str, spans: Iterable[tuple[int, int]]) -> str:
     """Replace each (start, end) span with spaces, keeping all other positions unchanged."""
     chars = list(text)

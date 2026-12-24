@@ -21,7 +21,7 @@ from typing import Optional
 from core import config
 from core.models.calendar_event import CalendarEvent
 from core.services import date_parser, event_parser, form_parser, location_parser, reschedule, time_parser
-from core.services.text_preprocessor import mask_spans, normalize
+from core.services.text_preprocessor import CHOICE_SEPARATOR, mask_spans, normalize
 
 _BULLET = re.compile(r"^\s*(?:[-•*·・>►▶■□◆◇→]|[①-⑳]|\(?\d{1,2}[.)、）]\)?)\s+")
 _LEADING_JUNK = re.compile(r"^[\s\-•*·・>►▶■□◆◇→、,，:：()（）\[\]【】]*$")
@@ -76,7 +76,8 @@ def _has_time(piece: str, now: dt.datetime) -> bool:
 
 
 _DIGITAL_TIME_AHEAD = re.compile(r"\s+(?=(?:(?:[01]?\d|2[0-3]):[0-5]\d|(?:[01]\d|2[0-3])[0-5]\d)(?!\d))")
-_RANGE_CONNECTOR_END = re.compile(r"(?:到|至|~|〜|-|–|—|to|until|till|and|from|at|隔天|隔日|次日|翌日)\s*$", re.I)
+_TIME_CONNECTOR_END = re.compile(
+    r"(?:到|至|~|〜|-|–|—|to|until|till|and|from|at|隔天|隔日|次日|翌日|" + CHOICE_SEPARATOR.pattern + r")\s*$", re.I)
 _LETTER = re.compile(r"[A-Za-z\u3400-\u9fff]")
 
 
@@ -97,7 +98,7 @@ def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
     out, start = [], 0
     for m in _DIGITAL_TIME_AHEAD.finditer(piece):
         head, tail = piece[start:m.start()], piece[m.end():]
-        if _RANGE_CONNECTOR_END.search(head.rstrip()) or (tail[:4].isdigit() and time_parser.follows_code_label(head)):
+        if _TIME_CONNECTOR_END.search(head) or (tail[:4].isdigit() and time_parser.follows_code_label(head)):
             continue
         if _is_timed_text(head, now) and _is_timed_text(tail, now, time_first=True):
             out.append(head)
@@ -272,7 +273,7 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
         if is_item:
             ev = event_parser.parse_event(line, now, agenda_item=True)
             ev.source_text = raw_line
-            if ev.date is None and current_date is not None:
+            if ev.date is None and current_date is not None and "date" not in ev.ambiguous_fields:
                 ev.date = current_date
                 ev.missing_fields = [f for f in ev.missing_fields if f != "date"]
                 if current_flag:
