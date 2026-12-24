@@ -30,7 +30,7 @@ def build_controller_class():
     from desktop.window_manager import WindowManager
     from core.models.calendar_event import CalendarEvent
     from core.models.event_colors import normalize as normalize_color
-    from core.services import conflicts, event_parser, similar, timeline_parser
+    from core.services import capture_parser, conflicts, event_parser, similar
     from core.services.calendar_service import (
         CalendarAuthError, CalendarError, CalendarService, build_google_service,
     )
@@ -265,7 +265,7 @@ def build_controller_class():
             events, error = [], ""
             try:
                 now = now_in_timezone(self._settings.timezone)
-                events = timeline_parser.parse_events(text, now)
+                events = capture_parser.parse_capture(text, now, self._settings.default_duration_minutes)
             except DateParserError as exc:
                 error = str(exc)
             except Exception:  # noqa: BLE001
