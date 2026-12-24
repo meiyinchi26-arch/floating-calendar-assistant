@@ -136,10 +136,9 @@ class GuestEditor(QWidget):
         valid, invalid = parse_guest_list(typed)
         if not valid:
             return
-        merged = self._emails + [e for e in valid if e.lower() not in {x.lower() for x in self._emails}]
-        self._set_emails(merged, emit=False)
-        self.entry.setText(", ".join(invalid))     # emits textChanged once
-        self.textChanged.emit()
+        known = {e.lower() for e in self._emails}
+        self._set_emails(self._emails + [e for e in valid if e.lower() not in known], emit=False)
+        self.entry.setText(", ".join(invalid))     # always a change (a valid address left it), so textChanged is emitted
 
     def set_flag(self, name: str, value: bool) -> None:
         """Highlight (invalid / ambiguous / defaulted) is drawn on the entry box."""

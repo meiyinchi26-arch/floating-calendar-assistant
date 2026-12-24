@@ -162,6 +162,15 @@ def test_guest_list_grows_then_scrolls_and_guests_can_be_removed(widget):
     assert widget.preview.invite.isEnabled()
 
 
+def test_adding_guests_is_one_change(widget):
+    ge = widget.preview.guests
+    ge.entry.setText("a@example.com, not an address")
+    changes = []
+    ge.textChanged.connect(lambda: changes.append(ge.text()))
+    ge.commit()
+    assert changes == [ge.text()] and ge.emails() == ["a@example.com"]     # the new list was in place when told
+
+
 def test_enter_and_duplicates(widget):
     ge = widget.preview.guests
     ge.entry.setText("a@example.com b@example.com A@example.com")

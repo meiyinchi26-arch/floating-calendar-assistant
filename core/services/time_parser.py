@@ -271,10 +271,11 @@ class _H:
 
 def _scan_hhmm(text: str):
     """Return (candidates, warnings): candidates are (start, end, kind, _H) accepted as times."""
-    found, warnings, taken = [], [], []
+    found, warnings = [], []
     tokens = [(m, m.group("a"), m.group("b")) for m in _HHMM_RANGE.finditer(text)]
+    ranges = [m.span() for m, _, _ in tokens]
     tokens += [(m, m.group("a"), None) for m in _HHMM_SINGLE.finditer(text)
-               if not any(a <= m.start() < b for a, b in [(r[0].start(), r[0].end()) for r in tokens])]
+               if not any(a <= m.start() < b for a, b in ranges)]
     for m, a, b in sorted(tokens, key=lambda t: t[0].start()):
         ctx = _hhmm_context(text, m.start(), m.end("a"), m.end() if b else None)
         valid = _hhmm_valid(a) and (b is None or _hhmm_valid(b))
@@ -340,7 +341,7 @@ def _period_en(m: re.Match) -> Optional[str]:
 
 
 def _candidates(text: str):
-    """Yield (start, end, kind, match) for every plausible time expression."""
+    """Yield (start, end, kind, match) for every plausible time expression except HHMM (see _scan_hhmm)."""
     for m in _ZH_RANGE.finditer(text):
         yield m.start(), m.end(), "zh_range", m
     for m in _ZH_SINGLE.finditer(text):
@@ -351,7 +352,6 @@ def _candidates(text: str):
         yield m.start(), m.end(), "en_single", m
     for m in _EN_AT_BARE.finditer(text):
         yield m.start(), m.end(), "en_bare", m
-    yield from _scan_hhmm(text)[0]
 
 
 def _handle(kind: str, m: re.Match, default_period: Optional[str]):
@@ -407,7 +407,8 @@ def find_time(text: str, default_period: Optional[str] = None) -> TimeMatch:
 
     ``default_period`` ("night"/"morning") comes from words like 今晚 / tonight and disambiguates bare hours.
     """
-    cands = sorted(_candidates(text), key=lambda c: (c[0], -(c[1] - c[0])))
+    hhmm, hhmm_warnings = _scan_hhmm(text)
+    cands = sorted([*_candidates(text), *hhmm], key=lambda c: (c[0], -(c[1] - c[0])))
     chosen, last_end = [], -1
     for cand in cands:
         if cand[0] >= last_end:
@@ -419,7 +420,7 @@ def find_time(text: str, default_period: Optional[str] = None) -> TimeMatch:
         if res is not None:
             found.append(((start, end), m.group(0).strip(), res, kind))
     result = TimeMatch()
-    result.warnings.extend(_scan_hhmm(text)[1])
+    result.warnings.extend(hhmm_warnings)
     if not found:
         return result
     for span, _, _, _ in found:
