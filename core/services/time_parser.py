@@ -228,9 +228,11 @@ def _resolve_pair(t1: _T, t2: _T, default_period: Optional[str], label: str):
 # ---------------------------------------------------------------------------
 # HHMM (four digits, no colon): only a time when the context says so
 # ---------------------------------------------------------------------------
-_NUM_L = r"(?<![\d:/#$A-Za-z\-])(?<!\d[.,])"
+_NUM_L = r"(?<![\d/#$A-Za-z\-])(?<!\d[.,])"
 _HHMM_SINGLE = re.compile(_NUM_L + r"(?P<a>\d{4})(?![\d]|[.,:/]\d|-\d|[A-Za-z])")
 _HHMM_RANGE = re.compile(_NUM_L + r"(?P<a>\d{4})\s*(?:-|~|〜|–|—|至|到|to|until)\s*(?P<b>\d{4})(?![\d]|[.,:/]\d|-\d|[A-Za-z])", re.I)
+_LOCATION_FIELD = re.compile(r"(?:地點|場地|地址|(?<![A-Za-z])(?:location|venue|where|address|place))\s*[:：]\s*$", re.I)
+_TIME_FIELD = re.compile(r"(?:時間|時段|(?<![A-Za-z])(?:time|when))\s*[:：]\s*$", re.I)
 _NEG_BEFORE = re.compile(
     r"(?:會議室|教室|辦公室|研究室|實驗室|房|室|樓|棟|號|編號|代號|代碼|碼|案號|專案|單號|序號|工號|員編|分機|電話"
     r"|(?<![A-Za-z])(?:room|rm|no|id|code|project|ticket|ext|tel|phone|zip|fy)\.?|[#$＄￥¥]|NT\$?)\s*[:：#]?\s*$", re.I)
@@ -259,7 +261,7 @@ def _looks_like_year(token: str) -> bool:
 
 def follows_code_label(prefix: str) -> bool:
     """Keep the room/code context even when deciding where to split a line."""
-    return bool(_NEG_BEFORE.search(prefix))
+    return bool(_NEG_BEFORE.search(prefix) or _LOCATION_FIELD.search(prefix))
 
 
 def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = None) -> str:
@@ -270,6 +272,11 @@ def _hhmm_context(text: str, start: int, end: int, second_end: Optional[int] = N
     line_end = text.find("\n", tail_start)
     after_line = text[tail_start:(line_end if line_end != -1 else len(text))]
     if follows_code_label(before) or _NEG_AFTER.match(after_line):
+        return "neg"
+    # Accept a colon directly before HHMM only for an explicit time label.
+    if _TIME_FIELD.search(before):
+        return "strong"
+    if before.endswith((":", "：")):
         return "neg"
     if _STRONG_BEFORE.search(before):
         return "strong"

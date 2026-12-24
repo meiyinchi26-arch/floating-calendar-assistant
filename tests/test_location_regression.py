@@ -1,6 +1,10 @@
 """Previously published blind failures are now strict per-case regressions."""
+import datetime as dt
+
 import pytest
 
+from core.services.capture_parser import parse_capture
+from core.services.event_validator import apply_defaults
 from core.services.location_parser import find_location
 from tests.test_parser_tw import DATA, evaluate
 
@@ -30,3 +34,17 @@ def test_delimiter_does_not_consume_the_next_field(field, expected, remaining):
     match = find_location(field)
     assert match.location == expected
     assert match.span is not None and field[match.span[1]:] == remaining
+
+
+@pytest.mark.parametrize("text,title,room,start,end", [
+    ("明天 事務會議，地點：1430，時間：1530", "事務會議", "1430", dt.time(15, 30), dt.time(16, 30)),
+    ("12/30 稽核會議，場地： 0830，時段：0930-1100", "稽核會議", "0830", dt.time(9, 30), dt.time(11)),
+    ("Tomorrow Safety meeting, Location: 1215, Meeting time:1530", "Safety meeting", "1215",
+     dt.time(15, 30), dt.time(16, 30)),
+    ("明天 09:30 期末會議，地點： 1430", "期末會議", "1430", dt.time(9, 30), dt.time(10, 30)),
+])
+def test_room_and_hhmm_fields_stay_separate(now, text, title, room, start, end):
+    event, = parse_capture(text, now, 60)
+    apply_defaults(event, 60, 10)
+    assert (event.title, event.location, event.start_time, event.end_time) == (title, room, start, end)
+    assert not event.warnings
