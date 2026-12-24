@@ -161,6 +161,10 @@ def _same_topic(a: str, b: str) -> bool:
 def _is_location_line(line: str) -> Optional[location_parser.LocationMatch]:
     loc = location_parser.find_location(line)
     if not loc.location or loc.span is None:
+        # A complete venue name, address or building code can stand alone in an agenda.
+        if (location_parser.place_line(line) >= 2 or re.fullmatch(r"\d{4,6}", line)
+                or re.fullmatch(r"[\w\u3400-\u9fff -]{1,22}(?:會議室|教室|辦公室|醫院|演講廳|報告廳|活動中心)", line)):
+            return location_parser.LocationMatch(line, (0, len(line)))
         return None
     covered = loc.span[1] - loc.span[0]
     if _LABEL_LINE.match(line) or covered >= 0.6 * len(line.strip()):
@@ -192,7 +196,29 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
         line = _BULLET.sub("", raw_line, count=1)
         lines.append((raw_line, line, blank_before, was_split or _is_item(line, now)))
     if sum(is_item for *_, is_item in lines) < 2:
-        return [event_parser.parse_event(text, now)]
+        event = event_parser.parse_event(text, now)
+        # A single meeting bypasses _attach_locations. Use the same confirmation
+        # policy for an adjacent venue, but leave explicit form fields alone.
+        if event.start_time and len(lines) > 1:
+            for _, line, _, _ in lines[1:]:
+                if _LABEL_LINE.match(line):
+                    continue
+                loc = _is_location_line(line)
+                if not loc or not loc.span or loc.span != (0, len(line)):
+                    continue
+                if event.location and event.location != loc.location:
+                    continue
+                if not event.location:
+                    # Parse again without the venue so it cannot become part of the title.
+                    rest = "\n".join(raw for raw, clean, _, _ in lines if clean != line)
+                    event = event_parser.parse_event(rest, now)
+                    event.source_text = text
+                    event.location = loc.location
+                    event_parser.finalize(event)
+                event.ambiguous_fields.add("location")
+                event.warnings.append("The location was on a separate line. Please check it.")
+                break
+        return [event]
 
     items: list[_Item] = []
     locations: list[tuple[int, str, bool, Optional[_Item], bool]] = []   # (group, raw, separated, previous item, labeled)
@@ -324,6 +350,9 @@ def _attach_locations(items: list[_Item], locations: list[tuple[int, str, bool, 
             continue
         if len(group_items) == 1 and not group_items[0].event.location:
             group_items[0].event.location = loc
+            if not labeled:
+                group_items[0].event.ambiguous_fields.add("location")
+                group_items[0].event.warnings.append("The location was on a separate line. Please check it.")
             continue
         for i in group_items:
             i.event.ambiguous_fields.add("location")
