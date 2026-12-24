@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 
 _NON_PERSON_DOMAINS = ("group.calendar.google.com", "resource.calendar.google.com", "group.v.calendar.google.com")
+_MAX_PAGES = 20          # of events, per calendar: never read on forever
 
 
 class CalendarError(Exception):
@@ -209,14 +210,14 @@ class CalendarService:
         items: list[dict] = []
         token: Optional[str] = None
         try:
-            while len(items) < max_events:
+            for _ in range(_MAX_PAGES):                # a page may be empty although more follow
                 resp = self._call(lambda: self._api().events().list(
                     calendarId=calendar_id, singleEvents=True, orderBy="startTime", pageToken=token,
                     timeMin=start.isoformat(), timeMax=end.isoformat(),
                     maxResults=min(250, max_events - len(items)), fields=fields))
                 items.extend(resp.get("items", []))
                 token = resp.get("nextPageToken")
-                if not token:
+                if not token or len(items) >= max_events:
                     break
         except CalendarError:
             raise
@@ -234,32 +235,17 @@ class CalendarService:
         now = now or dt.datetime.now(dt.timezone.utc)
         counts: dict[str, int] = {}
         names: dict[str, str] = {}
-        fetched, token = 0, None
-        try:
-            while fetched < max_events:
-                resp = self._call(lambda: self._api().events().list(
-                    calendarId=calendar_id, singleEvents=True, orderBy="startTime", pageToken=token,
-                    timeMin=(now - dt.timedelta(days=days)).isoformat(),
-                    timeMax=(now + dt.timedelta(days=30)).isoformat(),
-                    maxResults=min(250, max_events - fetched),
-                    fields="nextPageToken,items(attendees(email,displayName,self,resource))"))
-                items = resp.get("items", [])
-                fetched += len(items)
-                for item in items:
-                    for who in {a.get("email", "").lower(): a for a in item.get("attendees", [])}.values():
-                        email = who.get("email", "").lower()
-                        if not email or who.get("self") or who.get("resource") or email.endswith(_NON_PERSON_DOMAINS):
-                            continue
-                        counts[email] = counts.get(email, 0) + 1
-                        if who.get("displayName") and email not in names:
-                            names[email] = who["displayName"]
-                token = resp.get("nextPageToken")
-                if not token or not items:
-                    break
-        except CalendarError:
-            raise
-        except Exception as exc:  # noqa: BLE001
-            raise self._translate(exc) from exc
+        events = self.events_between(
+            calendar_id, now - dt.timedelta(days=days), now + dt.timedelta(days=30),
+            "nextPageToken,items(attendees(email,displayName,self,resource))", max_events)
+        for item in events:
+            for who in {a.get("email", "").lower(): a for a in item.get("attendees", [])}.values():
+                email = who.get("email", "").lower()
+                if not email or who.get("self") or who.get("resource") or email.endswith(_NON_PERSON_DOMAINS):
+                    continue
+                counts[email] = counts.get(email, 0) + 1
+                if who.get("displayName") and email not in names:
+                    names[email] = who["displayName"]
         return sorted(((e, names.get(e, ""), n) for e, n in counts.items()), key=lambda r: (-r[2], r[0]))
 
     def create_event(self, event: CalendarEvent, calendar_id: str = "primary", *, nonce: str,

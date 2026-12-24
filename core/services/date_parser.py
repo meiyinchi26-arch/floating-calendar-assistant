@@ -370,7 +370,7 @@ def _r_en_in_n(m: re.Match, ctx: _Ctx) -> Optional[_Resolved]:
     day = _dp_parse(m.group(0), "en", ctx.base)
     if day is None:
         n = _num(m.group("n"))
-        day = _shift(ctx.today, n, _unit_of(m.group("u"))) if n else None
+        day = _shift(ctx.today, n, _unit_of(m.group("u"))) if n is not None else None
     return _Resolved(day) if day else None
 
 

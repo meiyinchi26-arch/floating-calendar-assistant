@@ -245,6 +245,19 @@ def test_recent_attendees_follows_pages_up_to_the_cap():
     assert result == [("a@x.com", "", 400)]
 
 
+def test_an_empty_page_is_not_the_end():
+    """Google may send a page without events although more follow."""
+    pages = [{"items": [], "nextPageToken": "t"}, {"items": [{"attendees": [{"email": "a@x.com"}]}]}]
+    assert svc(FakeApi(list_pages=pages)).recent_attendees() == [("a@x.com", "", 1)]
+    day = dt.datetime(2026, 11, 20, tzinfo=dt.timezone.utc)
+    assert len(svc(FakeApi(list_pages=pages)).events_between("primary", day, day, "items")) == 1
+
+
+def test_endless_empty_pages_stop():
+    api = FakeApi(list_pages=[{"items": [], "nextPageToken": "t"}] * 100)
+    assert svc(api).recent_attendees() == [] and len(api.calls) == 20
+
+
 def test_recent_attendees_errors_are_translated():
     api = FakeApi()
     api.run = lambda kind, kw: (_ for _ in ()).throw(http_error(401))
