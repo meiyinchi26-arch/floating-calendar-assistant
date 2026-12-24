@@ -2109,5 +2109,40 @@
     }
    }
   ]
+ },
+ {
+  "now": "2026-12-24T09:00",
+  "text": "【管理會議通知】會議日期：115 / 12 / 29 (二) 14:00, 交管系62406\n12月 29日 (星期二) · 下午2:00 - 4:00\n時區：台北標準時間\nGoogle Meet 會議參加資訊\n視訊通話連結：https://meet.google.com/abc-defg-hij",
+  "expected": [
+   {
+    "title": "管理會議",
+    "date": "2026-12-29",
+    "end_date": null,
+    "start_time": "14:00",
+    "end_time": "16:00",
+    "location": "交管系62406",
+    "description": "Google Meet 會議參加資訊; 時區:台北標準; 視訊通話\nhttps://meet.google.com/abc-defg-hij",
+    "attendees": [],
+    "send_invitations": true,
+    "is_all_day": false,
+    "confidence": 0.95,
+    "missing_fields": [],
+    "warnings": [],
+    "reminder_minutes": 10,
+    "color_id": "",
+    "source_text": "",
+    "defaulted_fields": [
+     "reminder"
+    ],
+    "ambiguous_fields": [],
+    "validation": {
+     "is_valid": true,
+     "errors": [],
+     "warnings": [],
+     "missing": [],
+     "invalid_fields": []
+    }
+   }
+  ]
  }
 ]

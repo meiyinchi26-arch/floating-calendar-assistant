@@ -43,3 +43,24 @@ def test_a_time_is_never_taken_as_a_location(now):
 
 def test_five_digit_number_without_cue_is_not_a_location(now):
     assert parse_event("明天下午3點開會 62500", now).location == ""
+
+
+@pytest.mark.parametrize("text, location, title", [
+    ("明天下午3點 專案會議, 交管系62406", "交管系62406", "專案會議"),
+    ("明天下午3點 專案會議 交管系 62406", "交管系 62406", "專案會議"),
+    ("明天下午3點在交管系62406開會", "交管系62406", "開會"),
+    ("明天下午3點開會在交管系62406教室", "交管系62406教室", "開會"),
+    ("明天下午3點到管理學院62406開會", "管理學院62406", "開會"),
+    ("明天下午3點 專案會議, 資工系4203", "資工系4203", "專案會議"),
+    ("明天下午3點 專案會議, 資訊大樓B102", "資訊大樓B102", "專案會議"),
+])
+def test_a_department_or_building_with_a_room_number(text, location, title, now):
+    event = parse_event(text, now)
+    assert (event.location, event.title, event.start_time) == (location, title, T(15))
+
+
+@pytest.mark.parametrize("text", [
+    "明天下午3點 交管系 120人 說明會", "明天下午3點 交管系115學年說明會", "明天醫院 0900 回診", "明天下午3點 交管系開會",
+])
+def test_other_numbers_after_a_department_are_not_rooms(text, now):
+    assert parse_event(text, now).location == ""
