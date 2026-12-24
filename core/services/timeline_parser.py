@@ -107,6 +107,43 @@ def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
     return out
 
 
+_TIME_IN_BRACKETS = re.compile(r"[(（]([^()（）]{3,30})[)）]")
+_BEFORE_A_NAME = re.compile(r".*(?:[,，。;；、!！?？)）]|留到|等到)\s*", re.S)
+
+
+def _split_on_bracketed_times(line: str, now: dt.datetime) -> list[tuple[str, bool]]:
+    """"月會 (10:00-11:00) 討論報價，管理會議(11:00-12:00)": [(piece, is an event)], the text between them apart.
+
+    Empty unless at least two names are followed by a time in brackets.
+    """
+    found = []
+    for m in _TIME_IN_BRACKETS.finditer(line):
+        inside = m[1].strip()
+        tm = time_parser.find_time(inside)
+        if tm.start is None or mask_spans(inside, tm.spans).strip():
+            continue
+        since = found[-1][1] if found else 0
+        cut = _BEFORE_A_NAME.match(line, since, m.start())
+        start = cut.end() if cut else since
+        name = line[start:m.start()]
+        bare = mask_spans(name, date_parser.find_date(name, now).spans)
+        # "週一 (10:00)、週二 (14:00)" and "(10:00) 或下午 (14:00)" are not names of events.
+        if len(_LETTER.findall(bare)) < 2 or CHOICE_SEPARATOR.match(name.strip()):
+            continue
+        found.append((start, m.end()))
+    if len(found) < 2:
+        return []
+    out, at = [], 0
+    for start, end in [*found, (len(line), len(line))]:
+        between = line[at:start].strip(" ,，。;；、")
+        if _LETTER.search(between):
+            out.append((between, False))
+        if end > start:
+            out.append((line[start:end].strip(), True))
+        at = end
+    return out
+
+
 _COLUMN_SEPARATOR = re.compile(r"[|｜]|\t+")
 _COLUMN_NAMES = {
     "time": {"時間", "時段", "起訖時間", "time", "time slot"},
@@ -158,6 +195,11 @@ def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
             continue
         if date_parser.find_date(line, now).end_date:     # "12/20 09:00 到 12/22 17:00" is one event
             out.append((line, blank, False))
+            blank = False
+            continue
+        named = _split_on_bracketed_times(line, now)
+        if named:
+            out.extend((piece, blank and i == 0, is_event) for i, (piece, is_event) in enumerate(named))
             blank = False
             continue
         pieces, start = [], 0

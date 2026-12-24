@@ -49,6 +49,10 @@ def _zh_place_phrase(cand: str) -> Optional[str]:
     return None
 
 
+# "地點在 62406，我會再發 mail": what follows the comma is not part of the place.
+_NEW_SENTENCE = re.compile(r"敬?請|麻煩|我|你|您|大家|各位|屆時|到時|會後|會前|會再|將|再|如|若|並|且|但|因|所以|記得|務必|歡迎|感謝|謝謝|不|沒|有(?:問題|事|任何)|辛苦")
+
+
 def _labeled(pattern: re.Pattern, text: str, max_len: int) -> Optional[LocationMatch]:
     m = pattern.search(text)
     if not m:
@@ -66,9 +70,9 @@ def _labeled(pattern: re.Pattern, text: str, max_len: int) -> Optional[LocationM
             raw = raw[:cut.start()]
         # A separate request or event title can follow a comma without a label.
         # Check the suffix so that place names such as 三樓演講廳 stay intact.
-        for part in re.finditer(r"[,，]([^,，]*)", raw):
+        for part in re.finditer(r"[,，、]([^,，、]*)", raw):
             clause = part[1].strip()
-            if clause.startswith(("請", "敬請", "麻煩")) or clause.endswith(lexicon.EVENT_KEYWORDS_ZH):
+            if _NEW_SENTENCE.match(clause) or clause.endswith(lexicon.EVENT_KEYWORDS_ZH):
                 raw = raw[:part.start()]
                 break
     loc = raw.strip().strip(_QUOTES).rstrip(".。 ").strip(_QUOTES)
