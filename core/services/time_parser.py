@@ -165,6 +165,11 @@ def _clock(hour: int, minute: int) -> Optional[dt.time]:
     return dt.time(hour, minute) if 0 <= hour <= 23 and 0 <= minute <= 59 else None
 
 
+def explicit_next_day(label: str) -> bool:
+    """The day marker belongs to the end of a clock range."""
+    return bool(re.search(r"(?:至|到|~|〜|-|–|—)\s*(?:隔天|翌日|隔日|次日)", label))
+
+
 def overnight(start_hour: int, end_hour: int) -> bool:
     """Treat only evening to early morning as an implicit change of day."""
     return 18 <= start_hour <= 23 and 0 <= end_hour <= 8
@@ -173,6 +178,14 @@ def overnight(start_hour: int, end_hour: int) -> bool:
 def _resolve_pair(t1: _T, t2: _T, default_period: Optional[str], label: str):
     """Resolve a range; returns (start, end|None, ambiguous, warnings) or None."""
     warnings: list[str] = []
+    if explicit_next_day(label):
+        # The second clock belongs to a different day. Never inherit "evening"
+        # from the start or limit the finish to an early morning hour.
+        first, last = _resolve_one(t1, default_period), _resolve_one(t2, None)
+        if first is None or last is None:
+            return None
+        start, end = _clock(first[0], t1.m), _clock(last[0], t2.m)
+        return (start, end, first[1] or last[1], warnings, first[2]) if start and end else None
     marked1, marked2 = bool(t1.ap or t1.period), bool(t2.ap or t2.period)
     inherited_start = False
     if not marked1 and marked2 and not default_period:

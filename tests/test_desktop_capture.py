@@ -45,3 +45,11 @@ def test_noon_in_the_middle_of_an_agenda(now):
     events = parse_capture("下週三\n10:00 安全會議\n中午聚餐\n14:00 簡報", now)
     assert [e.start_time for e in events] == [dt.time(10), dt.time(12), dt.time(14)]
     assert events[1].title == "聚餐" and events[1].date == dt.date(2026, 11, 25)
+
+
+def test_explicit_next_day_beats_duration_and_clock_order(now):
+    for text in ("明天 23:15 - 次日 09:00 系統維護", "明天晚上十一點到隔天早上九點值班",
+                 "明天 08:00 至翌日 09:00 訓練"):
+        event, = parse_capture(text, now)
+        assert event.end_date == dt.date(2026, 11, 20) and event.end_time == dt.time(9)
+        assert "end_time" not in event.defaulted_fields

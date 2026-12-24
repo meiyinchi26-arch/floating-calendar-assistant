@@ -60,10 +60,11 @@ def missing_of(event: CalendarEvent) -> list[str]:
     return missing
 
 
-def _resolve_overnight(event: CalendarEvent) -> None:
+def _resolve_overnight(event: CalendarEvent, clock_text: str = "") -> None:
     if (event.date and event.date < dt.date.max and not event.end_date
             and event.start_time and event.end_time
-            and time_parser.overnight(event.start_time.hour, event.end_time.hour)):
+            and (time_parser.explicit_next_day(clock_text or event.source_text)
+                 or time_parser.overnight(event.start_time.hour, event.end_time.hour))):
         event.end_date = event.date + dt.timedelta(days=1)
 
 
@@ -205,7 +206,7 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
         event.ambiguous_fields.add("date")
     if times.ambiguous and not all_day and not period_all_day:
         event.ambiguous_fields.add("start_time")
-    _resolve_overnight(event)
+    _resolve_overnight(event, times.text)
     event.confidence = _confidence(event, dates.ambiguous, times.ambiguous and not all_day and not period_all_day,
                                    title.reliable, bool(event.end_time))
 

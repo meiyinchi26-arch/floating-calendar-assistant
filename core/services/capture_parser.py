@@ -86,4 +86,3 @@ def parse_capture(text: str, now: dt.datetime, duration_minutes: int = 60,
         else:
             log.warning("Selection contains unmatched end markers only.")
     return drafts
-
