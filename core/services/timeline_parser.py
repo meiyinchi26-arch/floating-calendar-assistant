@@ -109,6 +109,9 @@ def _is_timed_text(piece: str, now: dt.datetime, time_first: bool = False) -> bo
     return bool(_LETTER.search(mask_spans(work, tm.spans)))
 
 
+_DATE_AT_END = re.compile(r"\s(?:\d{4}[/.-])?\d{1,2}(?:[/.-]|月)\d{1,2}日?\s*(?:\([^()]{1,4}\))?\s*$")
+
+
 def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
     """"0900 會議開始 1020 休息 1130 end": cut before a colon/HHMM time that starts a new titled item.
 
@@ -121,8 +124,14 @@ def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
         if _TIME_CONNECTOR_END.search(head) or (tail[:4].isdigit() and time_parser.follows_code_label(head)):
             continue
         if _is_timed_text(head, now) and _is_timed_text(tail, now, time_first=True):
-            out.append(head)
-            start = m.end()
+            # "12/30 09:00 會議 12/31 14:00 簡報": the second day belongs to what follows it.
+            day = _DATE_AT_END.search(head)
+            if day and _is_timed_text(head[:day.start()], now) and date_parser.find_date(head[:day.start()], now).date:
+                out.append(head[:day.start()])
+                start += day.start()
+            else:
+                out.append(head)
+                start = m.end()
     out.append(piece[start:])
     return out
 
@@ -161,6 +170,39 @@ def _split_on_bracketed_times(line: str, now: dt.datetime) -> list[tuple[str, bo
         if end > start:
             out.append((line[start:end].strip(), True))
         at = end
+    return out
+
+
+_RANGE = re.compile(r"(?<![\d:])\d{1,2}:\d{2}\s*[-~–—至到]\s*\d{1,2}:\d{2}(?![\d:])")
+_NOT_A_TOPIC = re.compile(r"^(?:上午|早上|中午|下午|晚上|第.{1,3}[場梯節]|場次|時段|或|和|及|與|至|到)")
+_SHARED_PLACE_AT = re.compile(r"\s+(?=(?:(?:集合|會議|活動|開會)?地點|地址|場地)\s*(?:都|皆|均|一律|統一|同樣))")
+
+
+def _split_on_named_ranges(line: str, now: dt.datetime) -> list[tuple[str, bool]]:
+    """"月會 10:00-11:00 參與人員：... 管理會議 11:00-12:00": an agenda whose line breaks were lost, as phones do.
+
+    [(piece, is an event)], the text between them apart. Empty unless every range follows a name and there are two.
+    """
+    ranges = list(_RANGE.finditer(line))
+    if len(ranges) < 2:
+        return []
+    out, at = [], 0
+    for m in ranges:
+        before = line[at:m.start()].rstrip()
+        dates = date_parser.find_date(before, now).spans if at == 0 else []
+        lead = max((e for _, e in dates), default=0)
+        whole = before[lead:].strip()
+        # The first name starts the text; a later one is the last word before its time.
+        name = whole if at == 0 and not _NOT_A_NAME.search(whole) else before.rsplit(" ", 1)[-1]
+        if (not 2 <= len(name) <= 30 or len(_LETTER.findall(name)) < 2 or _NOT_A_NAME.search(name)
+                or _NOT_A_TOPIC.match(name) or _ONLY_A_MARK.fullmatch(name)):
+            return []
+        between = before[:len(before) - len(name)].strip()
+        if _LETTER.search(between) or dates:
+            out.append((between, False))
+        out.append((f"{name} {m[0]}", True))
+        at = m.end()
+    out += [(piece.strip(), False) for piece in _SHARED_PLACE_AT.split(line[at:]) if _LETTER.search(piece)]
     return out
 
 
@@ -217,7 +259,7 @@ def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
             out.append((line, blank, False))
             blank = False
             continue
-        named = _split_on_bracketed_times(line, now)
+        named = _split_on_bracketed_times(line, now) or _split_on_named_ranges(line, now)
         if named:
             out.extend((piece, blank and i == 0, is_event) for i, (piece, is_event) in enumerate(named))
             blank = False

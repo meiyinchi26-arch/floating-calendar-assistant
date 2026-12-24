@@ -59,6 +59,12 @@ fun SettingsSection(model: EventsViewModel) {
             Text(stringResource(R.string.setting_conflicts), Modifier.weight(1f))
             Switch(prefs.checkConflicts, null, enabled = enabled)
         }
+        Row(Modifier.fillMaxWidth().toggleable(prefs.findSimilar, enabled, Role.Switch) {
+            model.change(prefs.copy(findSimilar = it))
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.setting_similar), Modifier.weight(1f))
+            Switch(prefs.findSimilar, null, enabled = enabled)
+        }
         Note(stringResource(R.string.settings_note))
         Note(stringResource(R.string.version, BuildConfig.VERSION_NAME))
     }

@@ -427,7 +427,8 @@
      "location"
     ],
     "warnings": [
-     "“下個月初” is a period of the month, not an exact day; used 2026-12-01 as an all-day event. Please confirm."
+     "“下個月初” is a period of the month, not an exact day; used 2026-12-01 as an all-day event. Please confirm.",
+     "No event was recognized in this text. Please check everything before creating it."
     ],
     "reminder_minutes": 10,
     "color_id": "",
@@ -436,7 +437,8 @@
      "reminder"
     ],
     "ambiguous_fields": [
-     "date"
+     "date",
+     "title"
     ],
     "validation": {
      "is_valid": false,
@@ -698,7 +700,7 @@
     "attendees": [],
     "send_invitations": true,
     "is_all_day": false,
-    "confidence": 0.05,
+    "confidence": 0.15,
     "missing_fields": [
      "date",
      "start_time",
@@ -706,7 +708,8 @@
      "location"
     ],
     "warnings": [
-     "No event keyword found; the title was guessed from the remaining text."
+     "No event keyword found; the title was guessed from the remaining text.",
+     "No event was recognized in this text. Please check everything before creating it."
     ],
     "reminder_minutes": 10,
     "color_id": "",
@@ -714,7 +717,9 @@
     "defaulted_fields": [
      "reminder"
     ],
-    "ambiguous_fields": [],
+    "ambiguous_fields": [
+     "title"
+    ],
     "validation": {
      "is_valid": false,
      "errors": [],
@@ -1160,9 +1165,9 @@
    {
     "title": "Countdown",
     "date": "2026-12-31",
-    "end_date": null,
+    "end_date": "2027-01-01",
     "start_time": "23:00",
-    "end_time": null,
+    "end_time": "00:00",
     "location": null,
     "description": "",
     "attendees": [],
@@ -1180,15 +1185,14 @@
     "color_id": "",
     "source_text": "",
     "defaulted_fields": [
+     "end_time",
      "reminder"
     ],
     "ambiguous_fields": [],
     "validation": {
      "is_valid": true,
      "errors": [],
-     "warnings": [
-      "No end time set"
-     ],
+     "warnings": [],
      "missing": [],
      "invalid_fields": []
     }
@@ -1303,7 +1307,8 @@
      "location"
     ],
     "warnings": [
-     "“next month” only names a month; used 2027-01-31. Please pick the exact day."
+     "“next month” only names a month; used 2027-01-31. Please pick the exact day.",
+     "No event was recognized in this text. Please check everything before creating it."
     ],
     "reminder_minutes": 10,
     "color_id": "",
@@ -1313,7 +1318,8 @@
      "reminder"
     ],
     "ambiguous_fields": [
-     "date"
+     "date",
+     "title"
     ],
     "validation": {
      "is_valid": false,
@@ -2174,6 +2180,10 @@
      "reminder"
     ],
     "ambiguous_fields": [],
+    "moved_from": [
+     "2026-12-29",
+     "14:00"
+    ],
     "validation": {
      "is_valid": true,
      "errors": [],
@@ -2213,6 +2223,10 @@
      "reminder"
     ],
     "ambiguous_fields": [],
+    "moved_from": [
+     "2026-12-29",
+     "14:00"
+    ],
     "validation": {
      "is_valid": true,
      "errors": [],
@@ -2252,6 +2266,10 @@
      "reminder"
     ],
     "ambiguous_fields": [],
+    "moved_from": [
+     "2026-12-29",
+     "14:00"
+    ],
     "validation": {
      "is_valid": true,
      "errors": [],

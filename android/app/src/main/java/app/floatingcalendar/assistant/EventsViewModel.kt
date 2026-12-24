@@ -25,6 +25,8 @@ data class Item(
     val check: Check?,
     val included: Boolean = true,
     val result: CreateResult? = null,
+    val similar: List<Similar> = emptyList(), // events it may be a new time for
+    val move: Move? = null, // the one the user chose to move instead of creating another
 ) {
     val done get() = result?.done == true
     val toCreate get() = included && !done
@@ -79,6 +81,8 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     private var createAfterSignIn = false
     private var conflictCheck: Job? = null
     private var conflictsCheckedFor: Any? = null
+    private var similarSearch: Job? = null
+    private var similarSearchedFor: Any? = null
 
     private val loading = viewModelScope.launch { guarded { prefs = core.loadPrefs() } }
 
@@ -93,11 +97,12 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     fun change(next: Prefs) {
         val changes = next.changesFrom(prefs)
         val recheck = next.timezone != prefs.timezone || next.duration != prefs.duration ||
-            next.checkConflicts != prefs.checkConflicts
+            next.checkConflicts != prefs.checkConflicts || next.findSimilar != prefs.findSimilar
         prefs = next
         if (recheck) {
             conflictsCheckedFor = null
-            checkConflicts()
+            similarSearchedFor = null
+            lookInCalendars()
         }
         viewModelScope.launch { guarded { core.savePrefs(changes) } }
     }
@@ -114,6 +119,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         items = emptyList()
         conflicts = Conflicts()
         conflictsCheckedFor = null
+        similarSearchedFor = null
         phase = Phase.READING
         reading?.cancel()
         reading = viewModelScope.launch {
@@ -121,7 +127,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
                 loading.join()
                 items = core.parse(newText, prefs).map { (draft, check) -> Item(draft, check) }
                 phase = Phase.READY
-                checkConflicts()
+                lookInCalendars()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -137,7 +143,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         val draft = change(item.draft)
         if (creating || item.done || draft == item.draft) return
         replace(key) { it.copy(draft = draft, check = null, result = null) }
-        checkConflicts()
+        lookInCalendars()
         viewModelScope.launch {
             guarded {
                 val check = core.check(draft, prefs)
@@ -148,18 +154,35 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     fun include(key: Int, value: Boolean) {
         if (!creating) replace(key) { it.copy(included = value) }
-        checkConflicts()
+        lookInCalendars()
     }
 
     fun remove(key: Int) {
         if (!creating) items = items.filter { it.draft.key != key || it.done }
-        checkConflicts()
+        lookInCalendars()
     }
+
+    /** Give [event] the time of this draft instead of creating another one; null: create it after all. */
+    fun move(key: Int, event: Similar?) {
+        val item = items.firstOrNull { it.draft.key == key } ?: return
+        if (creating || item.done || (event != null && (!event.editable || takenByOther(key, event)))) return
+        replace(key) { it.copy(move = event?.let { chosen -> Move(chosen) }, result = null) }
+        // A moved event keeps its length unless the text gives an end time.
+        edit(key) { it.withDefaultDuration(event?.minutes ?: prefs.duration) }
+    }
+
+    fun notifyGuests(key: Int, value: Boolean) {
+        if (!creating) replace(key) { it.copy(move = it.move?.copy(notify = value)) }
+    }
+
+    /** Another draft on the screen already moves this event. */
+    fun takenByOther(key: Int, event: Similar) =
+        items.any { it.draft.key != key && !it.done && event.sameAs(it.move?.event) }
 
     /** Give the guests and the color of this event to all others that are not created yet. */
     fun copyGuestsAndColor(key: Int) {
         val source = items.firstOrNull { it.draft.key == key }?.draft ?: return
-        items.filter { it.draft.key != key }.forEach { other -> edit(other.draft.key) { it.withGuestsAndColorOf(source) } }
+        items.filter { it.draft.key != key && it.move == null }.forEach { other -> edit(other.draft.key) { it.withGuestsAndColorOf(source) } }
     }
 
     private fun replace(key: Int, change: (Item) -> Item) {
@@ -256,12 +279,68 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
             }
             if (list.error.isEmpty()) {
                 calendars = list.calendars
-                checkConflicts()
+                lookInCalendars()
                 if (prefs.calendarId != "primary" && calendars.none { it.id == prefs.calendarId }) chooseCalendar("primary")
             } else if (report) {
                 message = Message(R.string.google_says, list.error)
             }
         }
+    }
+
+    /** What the calendars say about the drafts: events at the same time, and events that may have been moved. */
+    private fun lookInCalendars() {
+        checkConflicts()
+        findSimilar()
+    }
+
+    // -- events with a similar name: maybe this is a new time for one of them --------------------------
+
+    private fun findSimilar() {
+        similarSearch?.cancel()
+        if (!prefs.findSimilar) {
+            showSimilar(emptyMap(), keepChoice = false)
+            return
+        }
+        similarSearch = viewModelScope.launch {
+            delay(CONFLICT_DELAY_MS)
+            val drafts = remaining.map { it.draft }
+            val wanted = drafts.map { listOf(it.key, it.title, it.date, it.endDate, it.start, it.end, it.allDay) }
+            if (creating || google != Google.SIGNED_IN || phase != Phase.READY || wanted == similarSearchedFor) {
+                return@launch
+            }
+            try {
+                val token = (access.request() as? Access.Granted)?.token ?: return@launch // never opens a screen
+                val found = core.similar(token, drafts, prefs)
+                if (found.needsSignIn) access.discard(token) // a new token next time
+                if (found.needsSignIn || found.error.isNotEmpty()) return@launch
+                similarSearchedFor = wanted
+                if (!creating) showSimilar(found.byKey, keepChoice = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { // the search is a help: it never stops the user
+                Log.w(TAG, "Search for similar events failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** A choice already made is kept, with the event as it is now. */
+    private fun showSimilar(found: Map<Int, List<Similar>>, keepChoice: Boolean) {
+        val dropped = mutableListOf<Int>()
+        items = items.map { item ->
+            if (item.done) return@map item
+            val events = found[item.draft.key].orEmpty()
+            val chosen = item.move ?: return@map item.copy(similar = events)
+            val now = events.firstOrNull { it.sameAs(chosen.event) }
+            when {
+                !keepChoice || now?.editable == false -> {
+                    dropped += item.draft.key
+                    item.copy(similar = events, move = null)
+                }
+                now == null -> item.copy(similar = listOf(chosen.event) + events)
+                else -> item.copy(similar = events, move = chosen.copy(event = now))
+            }
+        }
+        dropped.forEach { key -> edit(key) { it.withDefaultDuration(prefs.duration) } }
     }
 
     // -- events already at the same time --------------------------------------------------------------
@@ -316,8 +395,9 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
                     }
                     google = Google.SIGNED_IN
                     val drafts = remaining.map { it.draft }
+                    val moves = remaining.mapNotNull { item -> item.move?.let { item.draft.key to it } }.toMap()
                     progress = 0 to drafts.size
-                    val results = core.createEvents(token, drafts, prefs, saved.get<String>(NONCE)!!) { r ->
+                    val results = core.createEvents(token, drafts, prefs, saved.get<String>(NONCE)!!, moves) { r ->
                         viewModelScope.launch { // back to the main thread
                             replace(r.key) { it.copy(result = r) }
                             progress = progress.first + 1 to progress.second
@@ -338,6 +418,8 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
                 }
             } finally {
                 creating = false
+                similarSearchedFor = null // an event to move may have changed: read it again
+                if (remaining.isNotEmpty()) findSimilar()
             }
         }
     }

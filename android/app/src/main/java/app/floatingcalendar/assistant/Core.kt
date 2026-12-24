@@ -25,6 +25,7 @@ data class Prefs(
     val calendarId: String = "primary",
     val timezones: List<String> = listOf(timezone),
     val checkConflicts: Boolean = true,
+    val findSimilar: Boolean = true,
 ) {
     /** Only what differs from [old], so that two open screens do not undo each other's changes. */
     fun changesFrom(old: Prefs): JSONObject = JSONObject().apply {
@@ -34,6 +35,7 @@ data class Prefs(
         if (colorId != old.colorId) put("default_color_id", colorId)
         if (calendarId != old.calendarId) put("calendar_id", calendarId)
         if (checkConflicts != old.checkConflicts) put("check_conflicts", checkConflicts)
+        if (findSimilar != old.findSimilar) put("find_similar", findSimilar)
     }
 
     companion object {
@@ -62,6 +64,7 @@ data class Draft(
     val warnings: List<String> = emptyList(),
     val acknowledged: Boolean = false,
     val defaultDuration: Int = Prefs.DEFAULT.duration,
+    val movedFrom: Pair<String?, String?>? = null, // the old day and time, if the text says the event was moved
 ) {
     // Editing a field makes it the user's own value: it is no longer a guess or a default (as in the Windows app).
     val severalDays get() = date != null && endDate != null && endDate != date
@@ -84,6 +87,12 @@ data class Draft(
     fun withGuests(value: String) = copy(guests = value, ambiguous = ambiguous - "attendees")
 
     fun withReminder(value: Int) = copy(reminder = value, defaulted = defaulted - "reminder")
+
+    /** The length to use while the end time is only a default. */
+    fun withDefaultDuration(minutes: Int): Draft {
+        val next = copy(defaultDuration = minutes)
+        return if ("end_time" in defaulted && !severalDays) next.followStart() else next
+    }
 
     /** Take over the guests and the color of [other]. Guests have to be checked again here (as in the Windows app). */
     fun withGuestsAndColorOf(other: Draft): Draft {
@@ -122,12 +131,53 @@ data class Draft(
         .put("ambiguous_fields", JSONArray(ambiguous.toList()))
         .put("defaulted_fields", JSONArray(defaulted.toList()))
         .put("acknowledged", acknowledged)
+        .apply {
+            movedFrom?.let { (day, time) ->
+                put("moved_from", JSONArray().put(day ?: JSONObject.NULL).put(time ?: JSONObject.NULL))
+            }
+        }
 }
 
 data class GoogleCalendar(val id: String, val name: String, val primary: Boolean)
 
 /** Something already at the same time as a draft: an event in one of the calendars, or another draft ([sameText]). */
-data class Clash(val title: String, val calendar: String, val sameText: Boolean, val allDay: Boolean, val time: String)
+data class Clash(
+    val title: String,
+    val calendar: String,
+    val sameText: Boolean,
+    val allDay: Boolean,
+    val time: String,
+    val eventId: String,
+)
+
+/** An event in the calendars that a draft may be a new time for (core/services/similar.py). */
+data class Similar(
+    val eventId: String,
+    val calendarId: String,
+    val etag: String, // it is changed only if it is still as it was read
+    val title: String,
+    val calendar: String,
+    val allDay: Boolean,
+    val time: String,
+    val guests: Int,
+    val recurring: Boolean,
+    val editable: Boolean,
+    val minutes: Int?, // its length; null for an all-day event
+) {
+    fun sameAs(other: Similar?) = other != null && eventId == other.eventId && calendarId == other.calendarId
+}
+
+/** The event that gets the time of a draft, and whether Google tells its guests. */
+data class Move(val event: Similar, val notify: Boolean = false) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("calendar_id", event.calendarId)
+        .put("event_id", event.eventId)
+        .put("etag", event.etag)
+        .put("notify", notify)
+        .put("minutes", event.minutes ?: JSONObject.NULL)
+}
+
+data class SimilarEvents(val byKey: Map<Int, List<Similar>>, val error: String, val needsSignIn: Boolean)
 
 /** What overlaps each draft, by key; [unchecked] names the calendars that could not be read. */
 data class Conflicts(
@@ -139,7 +189,7 @@ data class Conflicts(
 
 data class CalendarList(val calendars: List<GoogleCalendar>, val error: String, val needsSignIn: Boolean)
 
-/** [status]: created, exists (an earlier attempt had worked), failed or skipped. */
+/** [status]: created, moved (an event that was there), exists (an earlier attempt had worked), failed or skipped. */
 data class CreateResult(
     val key: Int,
     val status: String,
@@ -147,7 +197,7 @@ data class CreateResult(
     val error: String,
     val needsSignIn: Boolean,
 ) {
-    val done get() = status == "created" || status == "exists"
+    val done get() = status == "created" || status == "moved" || status == "exists"
 }
 
 /** Called by Python, on a background thread. */
@@ -201,7 +251,7 @@ class Core(context: Context) {
                     key.toInt() to found.getJSONArray(key).objects().map {
                         Clash(
                             it.getString("title"), it.getString("calendar"), it.getBoolean("same_text"),
-                            it.getBoolean("all_day"), it.getString("when"),
+                            it.getBoolean("all_day"), it.getString("when"), it.getString("event_id"),
                         )
                     }
                 },
@@ -210,15 +260,46 @@ class Core(context: Context) {
         }
     }
 
-    /** [onResult] gets each result as soon as it is known, on a background thread. */
+    /** Look for events the drafts may be a new time for. Nothing is changed in Google. */
+    suspend fun similar(token: String, drafts: List<Draft>, prefs: Prefs): SimilarEvents {
+        val items = JSONArray(drafts.map { JSONObject().put("key", it.key).put("draft", it.toJson()) })
+        return call(Dispatchers.IO, "similar", token, items.toString(), prefs.timezone) { json ->
+            val o = JSONObject(json.toString())
+            val found = o.getJSONObject("similar")
+            SimilarEvents(
+                found.keys().asSequence().associate { key ->
+                    key.toInt() to found.getJSONArray(key).objects().map {
+                        Similar(
+                            it.getString("event_id"), it.getString("calendar_id"), it.getString("etag"),
+                            it.getString("title"), it.getString("calendar"), it.getBoolean("all_day"), it.getString("when"),
+                            it.getInt("guests"), it.getBoolean("recurring"), it.getBoolean("editable"),
+                            if (it.isNull("minutes")) null else it.getInt("minutes"),
+                        )
+                    }
+                },
+                o.getString("error"), o.getBoolean("needs_signin"),
+            )
+        }
+    }
+
+    /**
+     * Create the drafts, or move the event in [moves] (by key) instead.
+     * [onResult] gets each result as soon as it is known, on a background thread.
+     */
     suspend fun createEvents(
         token: String,
         drafts: List<Draft>,
         prefs: Prefs,
         nonce: String,
+        moves: Map<Int, Move>,
         onResult: (CreateResult) -> Unit,
     ): List<CreateResult> {
-        val items = JSONArray(drafts.map { JSONObject().put("key", it.key).put("draft", it.toJson()) })
+        val items = JSONArray(
+            drafts.map { draft ->
+                JSONObject().put("key", draft.key).put("draft", draft.toJson())
+                    .apply { moves[draft.key]?.let { put("update", it.toJson()) } }
+            }
+        )
         val report = OnResult { onResult(toResult(JSONObject(it))) }
         return call(
             Dispatchers.IO, "create_events", token, items.toString(), prefs.calendarId, nonce, prefs.timezone, prefs.duration,
@@ -231,7 +312,7 @@ class Core(context: Context) {
         Prefs(
             o.getString("timezone"), o.getInt("default_duration_minutes"), o.getInt("reminder_minutes"),
             o.getString("default_color_id"), o.getString("calendar_id"), o.strings("timezones"),
-            o.getBoolean("check_conflicts"),
+            o.getBoolean("check_conflicts"), o.getBoolean("find_similar"),
         )
     }
 
@@ -259,6 +340,10 @@ class Core(context: Context) {
         ambiguous = o.strings("ambiguous_fields").toSet(),
         defaulted = o.strings("defaulted_fields").toSet(),
         warnings = o.strings("warnings"),
+        movedFrom = o.optJSONArray("moved_from")?.let { old ->
+            fun part(i: Int): String? = if (old.isNull(i)) null else old.getString(i)
+            part(0) to part(1)
+        },
     )
 
     private fun toCheck(o: JSONObject) =
