@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -22,6 +23,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,12 +86,12 @@ private fun Events(model: EventsViewModel) {
     model.items.forEach { EventCard(it, several, model) }
 
     val done = model.items.count { it.done }
-    if (done > 0) {
-        Text(
-            stringResource(R.string.added_events, done),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.titleMedium,
-        )
+    val moved = model.items.count { it.result?.status == "moved" }
+    listOfNotNull(
+        (done - moved).takeIf { it > 0 }?.let { stringResource(R.string.added_events, it) },
+        moved.takeIf { it > 0 }?.let { stringResource(R.string.moved_events, it) },
+    ).forEach {
+        Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
     }
     if (model.items.all { it.done }) return
     CalendarChoice(model)
@@ -99,12 +101,15 @@ private fun Events(model: EventsViewModel) {
         unchecked.isNotEmpty() -> Note(stringResource(R.string.conflicts_unchecked, unchecked.joinToString("、")))
     }
     val count = model.remaining.size
+    val moving = model.remaining.any { it.move != null }
     Button(onClick = model::create, Modifier.fillMaxWidth(), enabled = model.canCreate) {
         Text(
             when {
                 model.creating && model.progress.second > 1 ->
                     stringResource(R.string.creating_several, model.progress.first, model.progress.second)
                 model.creating -> stringResource(R.string.creating)
+                moving && count == 1 -> stringResource(R.string.move)
+                moving -> stringResource(R.string.create_or_move, count)
                 done > 0 -> stringResource(R.string.create_remaining, count)
                 several -> stringResource(R.string.create_several, count)
                 else -> stringResource(R.string.create)
@@ -142,13 +147,17 @@ private fun EventCard(item: Item, several: Boolean, model: EventsViewModel) {
                     }
                 }
             }
-            if (item.toCreate) ConflictNote(model.conflicts.byKey[key].orEmpty())
+            if (item.toCreate) {
+                // The event to be moved is no conflict with itself.
+                ConflictNote(model.conflicts.byKey[key].orEmpty().filter { it.sameText || it.eventId != item.move?.event?.eventId })
+                SimilarChoice(item, model)
+            }
             // The only one left, after removing the others, is always open.
             if ((open || !several) && !item.done) {
                 Fields(item, !model.creating) { model.edit(key, it) }
                 if (several) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = { model.copyGuestsAndColor(key) }, enabled = !model.creating) {
+                        TextButton(onClick = { model.copyGuestsAndColor(key) }, enabled = !model.creating && item.move == null) {
                             Text(stringResource(R.string.copy_to_others))
                         }
                         TextButton(onClick = { model.remove(key) }, enabled = !model.creating) {
@@ -165,6 +174,61 @@ private fun EventCard(item: Item, several: Boolean, model: EventsViewModel) {
                 Text(result.error, color = MaterialTheme.colorScheme.error)
             }
         }
+    }
+}
+
+/** Events with a similar name: the user says whether this is a new time for one of them. */
+@Composable
+private fun SimilarChoice(item: Item, model: EventsViewModel) {
+    if (item.similar.isEmpty()) return
+    val key = item.draft.key
+    val enabled = !model.creating
+    val (movable, others) = item.similar.partition { it.editable }
+
+    @Composable
+    fun describe(event: Similar): String {
+        val time = if (event.allDay) stringResource(R.string.clash_all_day, event.time) else event.time
+        return stringResource(R.string.clash, event.title.ifBlank { stringResource(R.string.no_title) }, event.calendar, time)
+    }
+
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            if (movable.isNotEmpty()) {
+                Text(stringResource(R.string.similar_title), style = MaterialTheme.typography.labelLarge)
+                Option(stringResource(R.string.create_new), item.move == null, enabled) { model.move(key, null) }
+                movable.forEach { event ->
+                    val taken = model.takenByOther(key, event)
+                    val text = listOfNotNull(
+                        stringResource(R.string.move_event, describe(event)),
+                        if (event.recurring) stringResource(R.string.only_this_one) else null,
+                        if (taken) stringResource(R.string.already_chosen) else null,
+                    ).joinToString("\n")
+                    Option(text, event.sameAs(item.move?.event), enabled && !taken) { model.move(key, event) }
+                }
+            }
+            others.forEach { Text(stringResource(R.string.not_yours, describe(it)), style = MaterialTheme.typography.bodyMedium) }
+            item.move?.let { move ->
+                Text(stringResource(R.string.move_note), style = MaterialTheme.typography.bodySmall)
+                if (move.event.guests > 0) {
+                    ToggleText(stringResource(R.string.notify_guests, move.event.guests), move.notify, enabled) {
+                        model.notifyGuests(key, it)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Option(text: String, chosen: Boolean, enabled: Boolean, onChoose: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectable(chosen, enabled = enabled, role = Role.RadioButton, onClick = onChoose)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(chosen, onClick = null, enabled = enabled)
+        Text(text)
     }
 }
 
@@ -209,6 +273,7 @@ private fun Summary(item: Item, modifier: Modifier) {
         if (draft.location.isNotBlank()) Text(draft.location)
         when (item.result?.status) {
             "created" -> Text(stringResource(R.string.added), color = MaterialTheme.colorScheme.primary)
+            "moved" -> Text(stringResource(R.string.moved), color = MaterialTheme.colorScheme.primary)
             "exists" -> Text(stringResource(R.string.already_there), color = MaterialTheme.colorScheme.primary)
             else -> if (item.included && item.check?.valid == false) {
                 Text(stringResource(R.string.needs_attention), color = MaterialTheme.colorScheme.error)
@@ -220,6 +285,7 @@ private fun Summary(item: Item, modifier: Modifier) {
 @Composable
 private fun Fields(item: Item, enabled: Boolean, edit: ((Draft) -> Draft) -> Unit) {
     val draft = item.draft
+    val own = enabled && item.move == null // a moved event keeps its title, guests, description, reminder and color
     val invalid = item.check?.invalidFields.orEmpty()
 
     /** The remark under a field: a guess to check, or a default. */
@@ -230,7 +296,7 @@ private fun Fields(item: Item, enabled: Boolean, edit: ((Draft) -> Draft) -> Uni
         else -> null
     }
 
-    InputField(R.string.label_title, draft.title, enabled, "title" in invalid) { v -> edit { it.copy(title = v) } }
+    InputField(R.string.label_title, draft.title, own, "title" in invalid) { v -> edit { it.copy(title = v) } }
     DateField(R.string.label_date, draft.date, enabled, "date" in invalid, remark("date")) { v -> edit { it.withDate(v) } }
     DateField(
         R.string.label_end_date, draft.endDate.takeIf { draft.severalDays }, enabled, "end_date" in invalid,
@@ -255,16 +321,16 @@ private fun Fields(item: Item, enabled: Boolean, edit: ((Draft) -> Draft) -> Uni
         edit { it.withLocation(v) }
     }
     InputField(
-        R.string.label_guests, draft.guests, enabled, "attendees" in invalid, remark("attendees"), KeyboardType.Email,
+        R.string.label_guests, draft.guests, own, "attendees" in invalid, remark("attendees"), KeyboardType.Email,
     ) { v -> edit { it.withGuests(v) } }
     if (draft.guests.isNotBlank()) {
-        Toggle(R.string.send_invitations, draft.invite, enabled) { v -> edit { it.copy(invite = v) } }
+        Toggle(R.string.send_invitations, draft.invite, own) { v -> edit { it.copy(invite = v) } }
     }
-    InputField(R.string.label_description, draft.description, enabled, false, singleLine = false) { v ->
+    InputField(R.string.label_description, draft.description, own, false, singleLine = false) { v ->
         edit { it.copy(description = v) }
     }
-    ReminderField(R.string.label_reminder, draft.reminder, enabled, remark("reminder")) { v -> edit { it.withReminder(v) } }
-    ColorField(R.string.label_color, draft.colorId, enabled) { v -> edit { it.copy(colorId = v) } }
+    ReminderField(R.string.label_reminder, draft.reminder, own, remark("reminder")) { v -> edit { it.withReminder(v) } }
+    ColorField(R.string.label_color, draft.colorId, own) { v -> edit { it.copy(colorId = v) } }
     item.check?.errors.orEmpty().forEach { Text(it, color = MaterialTheme.colorScheme.error) }
     (draft.warnings + item.check?.warnings.orEmpty()).distinct().forEach { Note(it) }
     if (draft.ambiguous.isNotEmpty()) {
@@ -399,7 +465,11 @@ private fun TimeField(
 }
 
 @Composable
-private fun Toggle(label: Int, value: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun Toggle(label: Int, value: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) =
+    ToggleText(stringResource(label), value, enabled, onChange)
+
+@Composable
+private fun ToggleText(text: String, value: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .toggleable(value, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
@@ -408,7 +478,7 @@ private fun Toggle(label: Int, value: Boolean, enabled: Boolean, onChange: (Bool
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(value, onCheckedChange = null, enabled = enabled)
-        Text(stringResource(label))
+        Text(text)
     }
 }
 

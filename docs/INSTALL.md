@@ -1,4 +1,7 @@
-# Install and build (Windows 10/11)
+# Install and build Calendot (Windows 10/11)
+
+Calendot is the new name of Floating Calendar Assistant. The program file, its folder and the data folder are still called
+`FloatingCalendarAssistant`, so existing settings, sign-in, shortcuts and **Start with Windows** keep working.
 
 Two ways to run it. Option A needs Python; option B gives you a normal `.exe` folder.
 
@@ -12,7 +15,7 @@ pip install -r requirements-dev.txt     # runtime packages + pytest + pyinstalle
 python -m pytest -q                      # expect: all passed
 python main.py
 ```
-The app lives in the system tray (the calendar icon, maybe under the ^ arrow).
+The app lives in the system tray (the round orange Calendot icon, maybe under the ^ arrow).
 
 > Already have a `.venv` made with the old requirements? Delete it and recreate it: the old one contains the
 > full `PySide6` package (WebEngine etc.), which the app does not use.

@@ -1,4 +1,4 @@
-# Android 版的 Google 設定（只需做一次，約 5 分鐘）
+# Calendot Android 版的 Google 設定（只需做一次，約 5 分鐘）
 
 Android 版不使用 `credentials.json`。Google 靠「套件名稱＋簽章指紋」認得 App，所以要在**電腦版用的同一個** Google Cloud
 專案裡，多建立一個 Android 用戶端。還沒有專案的話，先做 [GOOGLE_SETUP.md](GOOGLE_SETUP.md) 的步驟 1 到 3。
@@ -7,8 +7,8 @@ Android 版不使用 `credentials.json`。Google 靠「套件名稱＋簽章指�
 1. 打開 <https://console.cloud.google.com/auth/clients>，確認上方選的是電腦版用的專案。
 2. 點 **建立用戶端**（Create client），應用程式類型選 **Android**。
 3. 填入：
-   - 名稱：`Floating Calendar Android`
-   - 套件名稱（Package name）：`app.floatingcalendar.assistant`
+   - 名稱：`Calendot Android`（可自訂；改名前建立的用戶端不用修改）
+   - 套件名稱（Package name）：`app.floatingcalendar.assistant`（沿用舊名稱，請照填）
    - SHA-1 憑證指紋：建置這個 APK 的電腦的指紋，查法見下一節
 4. 按 **建立**。不需要下載任何檔案，也不用改程式。新設定可能要等幾分鐘才生效。
 

@@ -278,6 +278,24 @@ class CreateEventsTest {
     }
 
     @Test
+    fun movesAnEventInsteadOfCreatingAnother() {
+        server.callAttr(
+            "add_existing", "work@group.calendar.google.com", "管理會議",
+            "2099-11-20T14:00:00+08:00", "2099-11-20T15:30:00+08:00",
+        )
+        capture("2099-11-27 10:00 管理會議").use {
+            waitFor("行事曆已有類似的活動，是改時間嗎？")
+            click("移動「管理會議」（Work，11/20 14:00–15:30）")
+            waitFor("11:30")                                          // it keeps its length
+            screen.waitUntil(5_000) { runCatching { screen.onNodeWithText("移動活動").assertIsEnabled() }.isSuccess }
+            click("移動活動")
+            waitFor("已移動 1 個活動")
+            assertTrue(titles().isEmpty())
+            assertTrue(server["existing"].toString(), "2099-11-27T10:00:00" in server["existing"].toString())
+        }
+    }
+
+    @Test
     fun offersTheMapOnlyWhenThereIsAPlace() {
         capture("2099-11-20 下午三點在台北101開會").use {
             waitFor("台北101")

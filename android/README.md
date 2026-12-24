@@ -1,4 +1,6 @@
-# Android app
+<img src="../docs/assets/calendot.png" width="88" alt="Calendot">
+
+# Calendot for Android
 
 Kotlin + Jetpack Compose on top of the shared Python code in `../core`, which [Chaquopy](https://chaquo.com/chaquopy/) runs
 inside the app. It reads the text, lets you edit and confirm the events, and adds them to Google Calendar.
@@ -6,6 +8,7 @@ inside the app. It reads the text, lets you edit and confirm the events, and add
 - Select text in any app -> **加入行事曆** (`CaptureActivity`); or Share; or paste it on the main screen (`MainActivity`).
 - Text is read on the phone. The network is used only for Google: to list the calendars and create confirmed events.
 - Sign-in is Google's own (`GoogleAccess.kt`); it needs an Android client in Google Cloud, see `../docs/ANDROID_GOOGLE_SETUP.md`.
+- An event with a similar name can be moved to the new time instead of creating another one (`core/services/similar.py`).
 - Events are created by the same `CalendarService` as on Windows, over `core/services/google_rest.py`.
 
 The version number (`APP_VERSION`) and the settings are those of `../core`. Releases: `../docs/RELEASE.md`.

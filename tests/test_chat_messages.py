@@ -147,3 +147,30 @@ def test_a_place_that_starts_with_the_same_character(now):
 def test_a_family_name_is_not_a_week(now):
     from core.services.text_preprocessor import normalize
     assert normalize("周大明、下周三、周五、兩周後、周會") == "周大明、下週三、週五、兩週後、週會"
+
+
+@pytest.mark.parametrize("heading,day", [("", None), ("12/30\n", D(2026, 12, 30))])
+def test_the_agenda_without_its_line_breaks(now, heading, day):
+    first, second = parse_capture(" ".join((heading + AGENDA).split()), now)
+    assert (first.title, first.start_time, first.end_time) == ("星河月會", T(10), T(11))
+    assert (second.title, second.start_time, second.end_time) == ("管理會議", T(11), T(12))
+    assert first.location == second.location == "62504" and first.date == second.date == day
+    assert "王小明" in first.description and "請主管參加" in second.description
+
+
+@pytest.mark.parametrize("text", ["12/30 研討會 上午 10:00-12:00 下午 14:00-16:00", "12/30 報名時間 09:00-10:00 講座 10:00-12:00"])
+def test_ranges_that_do_not_follow_names(now, text):
+    from core.services.timeline_parser import _split_on_named_ranges
+    assert _split_on_named_ranges(text, now) == []
+
+
+def test_an_agenda_in_one_line_with_the_times_first(now):
+    events = parse_capture("12/30 09:00-10:00 部門會議 10:00-11:00 客戶簡報 13:00-14:00 專案討論", now)
+    assert [(e.title, e.start_time) for e in events] == [("部門會議", T(9)), ("客戶簡報", T(10)), ("專案討論", T(13))]
+
+
+def test_days_and_times_in_one_line(now):
+    events = parse_capture("12/30 09:00 部門會議 12/30 10:30 客戶簡報 12/31(四) 14:00 專案討論", now)
+    assert [(e.title, e.date.day, e.start_time) for e in events] == [
+        ("部門會議", 30, T(9)), ("客戶簡報", 30, T(10, 30)), ("專案討論", 31, T(14))]
+    assert not any("date" in e.ambiguous_fields for e in events)

@@ -141,3 +141,43 @@ def test_settings_reach_the_created_event(google):
     assert body["start"] == {"dateTime": "2099-11-20T15:00:00", "timeZone": "Asia/Tokyo"}
     assert body["end"]["dateTime"] == "2099-11-20T16:30:00"
     assert body["reminders"]["overrides"] == [{"method": "popup", "minutes": 30}] and body["colorId"] == "11"
+
+
+def similar(items, token="good-token"):
+    return json.loads(api.similar(token, json.dumps(items)))
+
+
+def test_moves_an_event_instead_of_creating_another(google):
+    old = google.add_existing("work@group.calendar.google.com", "管理會議", "2099-11-20T14:00:00+08:00", "2099-11-20T15:30:00+08:00",
+                              attendees=[{"email": "amy@example.com"}])
+    items = drafts("管理會議改到 2099-11-27 10:00")
+    match, = similar(items)["similar"]["0"]
+    assert (match["title"], match["calendar"], match["minutes"], match["guests"], match["editable"]) == ("管理會議", "Work", 90, 1, True)
+    items[0]["draft"].update(end_time=None, defaulted_fields=[])
+    items[0]["update"] = {**{k: match[k] for k in ("calendar_id", "event_id", "etag", "minutes")}, "notify": False}
+    assert create(items)[0]["status"] == "moved"
+    assert not google.events and old["start"]["dateTime"][:16] == "2099-11-27T10:00" and old["end"]["dateTime"][:16] == "2099-11-27T11:30"
+    assert create(items)[0]["status"] == "moved"                       # a second press, or a lost answer
+    old["start"] = {"dateTime": "2099-12-01T10:00:00+08:00"}           # changed by someone else since
+    result, = create(items)
+    assert result["status"] == "failed" and "changed" in result["error"]
+
+
+def test_the_old_time_in_the_text_reaches_the_search(google):
+    for day in (20, 21):
+        google.add_existing("me@example.com", "管理會議", f"2099-11-{day}T14:00:00+08:00", f"2099-11-{day}T15:00:00+08:00")
+    items = drafts("原訂 2099/11/21 14:00 的管理會議改到 2099/11/27 10:00")
+    assert items[0]["draft"]["moved_from"] == ["2099-11-21", "14:00"]
+    assert similar(items)["similar"]["0"][0]["when"].startswith("11/21")
+
+
+def test_similar_events_need_a_valid_sign_in(google):
+    found = similar(drafts("2099-11-20 下午三點管理會議"), token="old")
+    assert found["needs_signin"] and not found["similar"]
+
+
+def test_the_phone_reads_a_text_as_windows_does():
+    text = "2099/12/30 10:00 青山案內部工作會議\n2099/12/30 10:00 青山案工作會議"
+    assert len(json.loads(api.parse(text))) == 1
+    draft, = json.loads(api.parse("管理會議取消"))                       # nothing to create: only offered, to be checked
+    assert not draft["validation"]["is_valid"] and "title" in draft["ambiguous_fields"]

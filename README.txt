@@ -1,4 +1,4 @@
-﻿Floating Calendar Assistant(浮動行事曆小幫手)使用說明
+﻿Calendot(原 Floating Calendar Assistant,浮動行事曆小幫手)使用說明
 ==========================================================
 
 【這個程式做什麼】
@@ -8,6 +8,9 @@
 
 文字只在你自己的電腦上分析,不會上傳。
 只有你按下確認後,那一筆活動才會傳到你的 Google 日曆。
+
+程式改名為 Calendot,執行檔和資料夾仍沿用舊名稱 FloatingCalendarAssistant。
+原本的設定、登入和捷徑都可以繼續使用。Google 的授權畫面可能仍顯示舊名稱。
 
 
 【第一次使用(只需做一次)】

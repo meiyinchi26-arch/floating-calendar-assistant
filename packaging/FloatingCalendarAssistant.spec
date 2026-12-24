@@ -9,6 +9,7 @@ datas, binaries, hiddenimports = [], [], []
 hiddenimports += collect_submodules("googleapiclient")
 datas += collect_data_files("googleapiclient", excludes=["**/discovery_cache/documents/**"])
 datas += [("../core/services/data/calendar.v3.json", "core/services/data")]
+datas += [("icon.ico", "packaging")]            # the window and tray icon, read by ui/styles.py
 
 # Packages that load data files / plugins dynamically and are therefore missed by static analysis.
 for pkg in ("dateparser", "dateparser_data", "tzdata", "google_auth_oauthlib", "certifi"):

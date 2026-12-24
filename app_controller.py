@@ -85,6 +85,7 @@ def build_controller_class():
             self._conflict_timer.timeout.connect(self._find_similar)
             self.autostart = Autostart()
             icon = make_app_icon()
+            app.setWindowIcon(icon)            # the settings window and message boxes
             self.guest_book = GuestBook(config.app_data_dir() / "guest_book.json")
             self.google = GoogleAuth()
             self.calendar = CalendarService(self._make_google_client)

@@ -1,7 +1,8 @@
-# 發行新版本（電腦版與手機版一起）
+# 發行 Calendot 新版本（電腦版與手機版一起）
 
 每次 push，GitHub 都會測試並建置兩個版本（[build.yml](../.github/workflows/build.yml)），結果在 repository 的 **Actions** 頁。
 推送版本標籤時，還會建立一個 GitHub Release，裡面有 `FloatingCalendarAssistant-windows.zip` 和 `FloatingCalendarAssistant-android.apk`。
+產品名稱是 Calendot（原 Floating Calendar Assistant），下載檔案沿用舊檔名。
 
 ## 第一次：手機版的簽章金鑰（只做一次）
 手機只接受用同一把金鑰簽章的更新，Google 登入也靠它認得 App。
