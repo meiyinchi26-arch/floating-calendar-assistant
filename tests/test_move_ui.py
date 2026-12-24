@@ -1,5 +1,6 @@
 """Offscreen tests: the window offers to move an event with a similar name instead of creating a second one."""
 import datetime as dt
+import threading
 
 import pytest
 
@@ -23,6 +24,9 @@ def google(monkeypatch, controller):  # noqa: F811
     make = lambda: CalendarService(lambda: google_rest.RestClient("good-token"), sleep=lambda s: None)  # noqa: E731
     controller.calendar, controller.conflict_service = make(), make
     yield fake
+    for thread in threading.enumerate():       # a search still running would ask the next test's server
+        if thread.name.endswith("_worker)"):
+            thread.join(10)
     fake.stop()
 
 
