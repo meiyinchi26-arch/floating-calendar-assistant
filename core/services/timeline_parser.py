@@ -16,22 +16,27 @@ from __future__ import annotations
 import datetime as dt
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Optional
 
 from core import config
 from core.models.calendar_event import CalendarEvent
-from core.services import date_parser, event_parser, form_parser, location_parser, reschedule, time_parser
-from core.services.text_preprocessor import CHOICE_SEPARATOR, mask_spans, normalize
+from core.services import date_parser, event_parser, form_parser, ical_parser, lexicon, location_parser, reschedule, time_parser
+from core.services.text_preprocessor import CHOICE_SEPARATOR, mask_spans, normalize, zh_to_int
 
 _BULLET = re.compile(r"^\s*(?:[-•*·・>►▶■□◆◇→]|[①-⑳]|\(?\d{1,2}[.)、）]\)?)\s+")
 _LEADING_JUNK = re.compile(r"^[\s\-•*·・>►▶■□◆◇→、,，:：()（）\[\]【】]*$")
-_SPLIT_AT = re.compile(r"[,;；。]\s*")
+_SPLIT_AT = re.compile(r"(?:[,;；。、|→]|\s+/\s+)\s*")
 _START_MARK = re.compile(r"開始|起始|開場|kick-?off|starts?\b|begins?\b", re.I)
-_END_MARK = re.compile(r"結束|散會|完畢|收工|閉幕|ends?\b|finish(?:es|ed)?\b|wrap[- ]?up", re.I)
+_END_MARK = re.compile(r"結束|散會|完畢|收工|閉幕(?!式|典禮|儀式|致詞|演出|晚會)|ends?\b|finish(?:es|ed)?\b|wrap[- ]?up", re.I)
 _FILLER_START = re.compile(r"^(?:要去|去|記得|提醒我|請)\s*")
 _LABEL_LINE = re.compile(r"^\s*(?:集合地點|會議地點|活動地點|開會地點|地點|地址|場地|location|venue|address)\s*(?:(?:都|皆|均|一律|統一|同樣|也)\s*)?[:：為是在]", re.I)
 # "地點都在 62504": the place of every event in the text.
 _SHARED_PLACE = re.compile(r"^\s*(?:(?:集合|會議|活動|開會)?地點|地址|場地)\s*(?:都|皆|均|一律|統一|同樣)")
+_COMMON_VENUE = re.compile(
+    r"^(?:(?:(?:共同|共用|全程)\s*(?:活動|會議)?(?:地點|場地|會場)"
+    r"|(?:以上|各|所有|全部|兩|二)(?:場次|場|梯次)\s*(?:地點|場地|會場)?)\s*(?:都|皆|均|統一)?\s*(?:[:為在是]\s*:?)"
+    r"|(?:venue|location) for all sessions\s*:)\s*(?P<place>[^;。\n]{2,80})$", re.I)
 _NOT_A_NAME = re.compile(r"[,，。;；:：?？!！]|(?:時間|日期|時段|期限|截止|回覆)\s*$")
 _ONLY_A_MARK = re.compile(r"\W*(?:開始|起始|開場|結束|散會|完畢|start|end)\W*", re.I)
 
@@ -44,14 +49,26 @@ class _Item:
     line: int
     text: str
     group: int                         # date block id
-    absorbed: bool = False             # an end marker that was merged into a start
+    paired_start: Optional[_Item] = None  # exact owner of this closing line, even across date blocks
+
+    @property
+    def absorbed(self) -> bool:
+        return self.paired_start is not None
 
 
 def _starts_with_time_or_date(piece: str, now: dt.datetime) -> bool:
     return _is_item(piece, now) or bool(_leading_date_and_time(piece, now))
 
 
+# Everything find_time can read has at least one of these. Long lists of names are not worth a closer look.
+_MAYBE_TIME = re.compile(r"[\d:〇零一二兩三四五六七八九十半午]|clock|noon|midnight|half|quarter", re.I)
+
+
+@lru_cache(maxsize=512)
 def _probe(line: str, now: dt.datetime):
+    """Date and time of a line; both empty if there can be no time. Shared between callers: do not change the results."""
+    if not _MAYBE_TIME.search(line):
+        return date_parser.DateMatch(), line, time_parser.TimeMatch()
     dm = date_parser.find_date(line, now)
     work = mask_spans(line, dm.spans)
     tm = time_parser.find_time(work, dm.period_hint, allow_noon=True)
@@ -61,7 +78,7 @@ def _probe(line: str, now: dt.datetime):
 def _is_item(line: str, now: dt.datetime) -> bool:
     """True when the line starts (after an optional date and bullet) with a time of day."""
     _, work, tm = _probe(line, now)
-    return _leads_with_time(work, tm)
+    return _leads_with_time(work, tm) or bool(tm.start and lexicon.CANCELLED_EN_RE.search(line))
 
 
 def _leads_with_time(work: str, tm: time_parser.TimeMatch) -> bool:
@@ -80,6 +97,24 @@ def _is_named_first(line: str, now: dt.datetime) -> bool:
             and len(_LETTER.findall(name)) >= 2 and not _NOT_A_NAME.search(name) and not _ONLY_A_MARK.fullmatch(name))
 
 
+def _is_whole_day(line: str, now: dt.datetime) -> bool:
+    """"8/5 全天 盤點": a day, marked as a whole day, with something on it."""
+    mark = lexicon.ALL_DAY_RE.search(line)
+    if not mark:
+        return False
+    dm, work, tm = _probe(line, now) if _MAYBE_TIME.search(line) else (date_parser.find_date(line, now), line, None)
+    if not dm.date or (tm and tm.start) or not _LEADING_JUNK.match(line[:min(s for s, _ in dm.spans)]):
+        return False
+    return len(_LETTER.findall(mask_spans(work, [mark.span()]))) >= 2
+
+
+def _whole_days(lines: list[tuple[str, str, bool, bool]], now: dt.datetime) -> list[bool]:
+    """Rows for a whole day among rows with their own dates. A heading above timed rows ("8/5 全天研習") is not one."""
+    own_day = [bool(date_parser.find_date(line, now).date) for _, line, _, _ in lines]
+    return [_is_whole_day(line, now) and (i + 1 == len(lines) or own_day[i + 1]) and sum(own_day) >= 2
+            for i, (_, line, _, _) in enumerate(lines)]
+
+
 def _is_remark(line: str, dm: date_parser.DateMatch) -> bool:
     """"經今天再跟老師確認，...": a sentence that mentions a day is not the heading of a new day."""
     before = line[:min((s for s, _ in dm.spans), default=0)]
@@ -95,14 +130,18 @@ def _has_time(piece: str, now: dt.datetime) -> bool:
     return _probe(piece, now)[2].start is not None
 
 
-_DIGITAL_TIME_AHEAD = re.compile(r"\s+(?=(?:(?:[01]?\d|2[0-3]):[0-5]\d|(?:[01]\d|2[0-3])[0-5]\d)(?!\d))")
+_CLOCK_AHEAD = re.compile(
+    r"\s+(?=(?:(?:[01]?\d|2[0-3]):[0-5]\d|(?:[01]\d|2[0-3])[0-5]\d)(?!\d)"
+    r"|(?:早上|上午|中午|下午|傍晚|晚上|晚間|凌晨)\s*[\d〇零一二兩三四五六七八九十]{1,3}\s*[點時:])")
 _TIME_CONNECTOR_END = re.compile(
-    r"(?:到|至|~|〜|-|–|—|to|until|till|and|from|at|隔天|隔日|次日|翌日|" + CHOICE_SEPARATOR.pattern + r")\s*$", re.I)
+    r"(?:到|至|迄|~|〜|-|–|—|to|until|till|and|from|at|隔天|隔日|次日|翌日|[次翌隔]晨|" + time_parser.NEXT_DAY_EN + "|" + CHOICE_SEPARATOR.pattern + r")\s*(?:[ap]\.?m\.?\s*)?$", re.I)
 _LETTER = re.compile(r"[A-Za-z\u3400-\u9fff]")
 
 
 def _is_timed_text(piece: str, now: dt.datetime, time_first: bool = False) -> bool:
     """True when the piece has a time (with ``time_first``: starts with it) plus some text."""
+    if not _LETTER.search(piece):
+        return False
     _, work, tm = _probe(piece, now)
     if tm.start is None or (time_first and not _leads_with_time(work, tm)):
         return False
@@ -112,14 +151,14 @@ def _is_timed_text(piece: str, now: dt.datetime, time_first: bool = False) -> bo
 _DATE_AT_END = re.compile(r"\s(?:\d{4}[/.-])?\d{1,2}(?:[/.-]|月)\d{1,2}日?\s*(?:\([^()]{1,4}\))?\s*$")
 
 
-def _split_on_digital_times(piece: str, now: dt.datetime) -> list[str]:
-    """"0900 會議開始 1020 休息 1130 end": cut before a colon/HHMM time that starts a new titled item.
+def _split_on_clocks(piece: str, now: dt.datetime) -> list[str]:
+    """"0900 會議開始 1020 休息 1130 end": cut before a clock that starts a new titled item.
 
-    Only digital times are used as cut points (an "10:00 到 11:00" range is never cut), and both halves
+    Digital clocks or Chinese times with an explicit day period are possible cuts. Both halves
     must carry a time plus some text, so "0900 開會 1030" is left alone and flagged by the single-event parser.
     """
     out, start = [], 0
-    for m in _DIGITAL_TIME_AHEAD.finditer(piece):
+    for m in _CLOCK_AHEAD.finditer(piece):
         head, tail = piece[start:m.start()], piece[m.end():]
         if _TIME_CONNECTOR_END.search(head) or (tail[:4].isdigit() and time_parser.follows_code_label(head)):
             continue
@@ -206,38 +245,193 @@ def _split_on_named_ranges(line: str, now: dt.datetime) -> list[tuple[str, bool]
     return out
 
 
-_COLUMN_SEPARATOR = re.compile(r"[|｜]|\t+")
+_COLUMN_SEPARATOR = re.compile(r"[|｜│┃\t]")
 _COLUMN_NAMES = {
-    "time": {"時間", "時段", "起訖時間", "time", "time slot"},
-    "title": {"議程", "議題", "活動", "主題", "內容", "場次", "agenda", "topic", "session", "title"},
-    "location": {"地點", "會場", "教室", "場地", "location", "room", "venue"},
+    "calendar": {"曆法", "使用曆法", "曆別", "日期類型", "calendar", "calendar type"},
+    "roc_year": {"民國年", "年(民國)", "年(民國年)"},
+    "month": {"月", "月份"},
+    "day_number": {"日"},
+    "date": {"日期", "月日", "國曆日期", "公曆日期", "陽曆日期", "日程日期", "開始日期", "起始日期", "起日", "date", "day", "start date"},
+    "end_date": {"結束日期", "終止日期", "截止日期", "迄日", "end date", "finish date"},
+    "time": {"時間", "時段", "起訖時間", "起始時間", "開始時間", "開始", "time", "time slot", "start", "start time"},
+    "end": {"結束時間", "終止時間", "結束", "迄時", "end", "end time", "finish"},
+    "duration": {"時長", "預計時長", "片長", "演出長度", "duration", "running time"},
+    "minutes": {"時長(分鐘)", "時長(分)", "長度(分)", "長度(分鐘)", "時間(分鐘)", "duration (min)", "duration (minutes)"},
+    "title": {"議題", "主題", "講題", "會議名稱", "演講主題", "課程", "課程名稱", "活動名稱", "議程內容",
+              "topic", "title", "presentation title", "talk title"},
+    "agenda": {"議程", "內容", "活動", "agenda"},
+    "status": {"狀態", "辦理狀態", "異動狀態", "活動狀態", "場次狀態", "會議狀態", "課程狀態",
+               "status", "session status", "event status", "meeting status"},
+    "session": {"場次", "場次名稱", "session", "session name"},
+    "location": {"地點", "位置", "會場", "場地", "場館", "場所", "上課地點", "location", "venue"},
+    "building": {"館別", "棟別", "大樓", "大樓名稱", "building", "building name"},
+    "floor": {"樓層", "所在樓層", "floor", "floor number"},
+    "room": {"教室", "會議室", "教室代碼", "教室編號", "會議室代碼", "會議室編號", "room", "classroom", "room no."},
 }
 
 
-def _agenda_lines(text: str):
-    """Turn explicitly headed PDF tables into ordinary timed lines, respecting column order."""
+_COLUMN_KIND = {name: kind for kind, names in _COLUMN_NAMES.items() for name in names}
+_LUNAR_COLUMN = re.compile(
+    rf"(?:{date_parser.LUNAR_MARK} *(?:日期|date)|(?:日期|date) *{date_parser.LUNAR_NOTE})", re.I)
+_REVISED_COLUMN = re.compile(
+    r"(?:(?P<old>原[訂定]?|舊|(?:異動|變更|調整|改期)前|(?:old|original|previous) +)|"
+    r"新|(?:異動|變更|調整|改期)後|(?:new|updated|revised) +)"
+    r"(?P<field>日期|時間|時段|場地|地點|date|time|venue|location)", re.I | re.ASCII)
+
+
+def _agenda_header(cells: list[str]) -> dict[str, int]:
+    """Prefer explicitly updated columns, without treating the old ones as notes."""
+    header = {kind: i for i, cell in enumerate(cells) if (kind := _COLUMN_KIND.get(cell.lower()))}
+    for i, cell in enumerate(cells):
+        if _LUNAR_COLUMN.fullmatch(cell):
+            header["lunar_date"] = i
+            continue
+        if not (revised := _REVISED_COLUMN.fullmatch(cell)):
+            continue
+        kind = _COLUMN_KIND[revised["field"].lower()]
+        if revised["old"]:
+            header["old_" + kind] = i
+        else:
+            if kind in header:
+                header.setdefault("old_" + kind, header[kind])
+            header[kind] = i
+    return header
+
+
+_DITTO = re.compile(r"(?:同上|同前|同上列|同前列|〃|ditto|same as above)", re.I)
+_REPEATABLE = {"date", "lunar_date", "calendar", "roc_year", "month", "day_number", "title", "location", "building", "floor", "room"}
+
+
+def _agenda_finish(time: str, length: str, in_minutes: bool) -> str:
+    """The shared day heading may arrive later, so derive only the end clock here."""
+    if in_minutes and re.fullmatch(r"\d{1,3}", length):
+        length += "分鐘"
+    hint = form_parser.duration_field(length)
+    duration = time_parser.interval_in(hint, duration=True)
+    if not duration or duration[1] != (0, len(hint)) or duration[0] >= dt.timedelta(days=1):
+        return ""
+    clock = time_parser.find_time("時間: " + time)
+    if not clock.start or clock.end or clock.ambiguous:
+        return ""
+    finish = dt.datetime.combine(dt.date.min, clock.start) + duration[0]
+    return ("次日" if finish.day > 1 else "") + finish.strftime("%H:%M")
+
+
+def _agenda_lines(text: str, now: dt.datetime, row_titles: Optional[dict[str, str]] = None):
+    """Turn headed PDF tables into timed lines. None marks a cancelled timed row."""
     columns = {}
+    participants: list[tuple[str, int]] = []
+    previous: dict[int, str] = {}
+    previous_end = None
+    bordered = False
     for raw in text.splitlines():
         if not _COLUMN_SEPARATOR.search(raw):
+            previous.clear()
+            previous_end = None
             yield raw
             continue
-        cells = [normalize(cell) for cell in _COLUMN_SEPARATOR.split(raw.strip().strip("|｜"))]
-        header = {kind: i for i, cell in enumerate(cells)
-                  for kind, names in _COLUMN_NAMES.items() if cell.lower() in names}
+        # Strip a single table frame, not the empty leading date cell of a continuation row.
+        row = raw.strip(" ")
+        frame = row[0] in "|｜│┃" and row[-1] in "|｜│┃"
+        cells = [normalize(cell) for cell in _COLUMN_SEPARATOR.split(row)]
+        if frame and (bordered or not columns):
+            cells = cells[1:-1]
+        header = _agenda_header(cells)
+        # An agenda or session column may contain a code rather than the talk
+        # title. Prefer a specific topic regardless of column order, retaining
+        # the other column alongside the speaker in notes.
+        for fallback in ("agenda", "session"):
+            if fallback in header:
+                header.setdefault("title", header.pop(fallback))
         if "time" in header and "title" in header:
+            # Keep every occurrence in source order, including repeated optional columns.
+            participants = [(kind, i) for i, cell in enumerate(cells)
+                            if len(cell) <= 24 and (kind := form_parser.guest_field_kind(cell))]
             columns = header
+            previous.clear()
+            previous_end = None
+            bordered = frame
             continue
         if not columns or max(columns.values()) >= len(cells):
+            previous.clear()
+            previous_end = None
             yield raw
             continue
+        # A ditto refers to the cell immediately above it, including a blank.
+        # Never propagate a status or manufacture a time in a separate row.
+        for name, index in columns.items():
+            if name in _REPEATABLE and _DITTO.fullmatch(cells[index]):
+                cells[index] = previous.get(index, "")
         time, title = cells[columns["time"]], cells[columns["title"]]
+        day = cells[columns["date"]] if "date" in columns else ""
+        if "roc_year" in columns:
+            day = form_parser.roc_date_from_cells(
+                cells[columns["roc_year"]],
+                cells[columns["month"]] if "month" in columns else "",
+                cells[columns["day_number"]] if "day_number" in columns else "",
+                day,
+            )
+        if "calendar" in columns and re.fullmatch(date_parser.LUNAR_MARK, cells[columns["calendar"]]):
+            day = date_parser.with_lunar_marker(day)
+        if "lunar_date" in columns:
+            lunar = date_parser.with_lunar_marker(cells[columns["lunar_date"]])
+            day = " ".join(filter(None, (lunar, day)))
+        last = cells[columns["end_date"]] if "end_date" in columns else ""
+        finish = cells[columns["end"]] if "end" in columns else ""
+        length_key = "minutes" if "minutes" in columns else "duration"
+        if not finish and not last and length_key in columns and cells[columns[length_key]]:
+            finish = _agenda_finish(time, cells[columns[length_key]], length_key == "minutes")
+        if finish:
+            # Keep a space before a date. Gluing it to HH:MM with a hyphen
+            # can turn the end date into a partial time range.
+            if last and last != day:
+                time += " 至 " + last + " " + finish
+            elif re.search(r"[/月]|\d{3,4}[.-]\d", finish):
+                time += " 至 " + finish
+            else:
+                time += "-" + finish
+        # A short date repeating a known end date from the immediately
+        # preceding row inherits its year and month/day order.
+        if previous_end and re.fullmatch(r"\d{1,2}/\d{1,2}", day):
+            month, number = map(int, day.split("/"))
+            if (month, number) == (previous_end.month, previous_end.day):
+                day = previous_end.isoformat()
+        previous_end = None
         if not title or time_parser.find_time(time + " " + title).start is None:
+            previous.clear()
             yield raw
             continue
+        previous = {index: cells[index] for name, index in columns.items() if name in _REPEATABLE}
+        if "status" in columns and form_parser.cancelled_status(cells[columns["status"]]):
+            if day:  # the next row may rely on this date, even if this talk was cancelled
+                yield day
+            yield None
+            continue
+        if day and " 至 " in time:
+            span = date_parser.find_date(f"{day} {time}", now)
+            if not span.ambiguous:
+                previous_end = span.end_date
         place = cells[columns["location"]] if "location" in columns else ""
-        known = set(columns.values())
+        if not place and ("room" in columns or "building" in columns):
+            place = location_parser.room_address(
+                cells[columns["building"]] if "building" in columns else "",
+                cells[columns["floor"]] if "floor" in columns else "",
+                cells[columns["room"]] if "room" in columns else "",
+            )
+        known = {i for k, i in columns.items() if k not in {"minutes", "duration"}}
+        known.update(i for _, i in participants)
         notes = [c for i, c in enumerate(cells) if i not in known and c]
-        yield f"{time} {title}" + (f", 地點: {place}" if place else "")
+        # Keep only explicit attendees on the timed line. Speaker and contact
+        # fields stay in notes, and a cancellation cannot pass guests to the next row.
+        if participants:
+            fields = [(role, cells[i]) for role, i in participants if i < len(cells)]
+            guests = form_parser.guest_addresses(fields)
+            if guests:
+                title += " " + " ".join(guests)
+        line = (f"{day} " if day else "") + f"{time} {title}" + (f", 地點: {place}" if place else "")
+        if row_titles is not None:
+            row_titles[normalize(line)] = cells[columns["title"]] if not place else ""
+        yield line
         if notes:
             yield "備註: " + " / ".join(notes)
 
@@ -255,6 +449,7 @@ def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
         if not line:
             blank = True
             continue
+        line = event_parser.expand_local_timestamp(line)
         if date_parser.find_date(line, now).end_date:     # "12/20 09:00 到 12/22 17:00" is one event
             out.append((line, blank, False))
             blank = False
@@ -272,7 +467,7 @@ def _segment(text: str, now: dt.datetime) -> list[tuple[str, bool, bool]]:
                 pieces.append(head)
                 start = m.end()
         pieces.append(line[start:])
-        pieces = [sub for piece in pieces for sub in _split_on_digital_times(piece.strip(), now)]
+        pieces = [sub for piece in pieces for sub in _split_on_clocks(piece.strip(), now)]
         for i, piece in enumerate(pieces):
             out.append((piece.strip(), blank and i == 0, len(pieces) > 1))
         blank = False
@@ -304,6 +499,7 @@ def _is_location_line(line: str) -> Optional[location_parser.LocationMatch]:
     if not loc.location or loc.span is None:
         # A complete venue name, address or building code can stand alone in an agenda.
         if (location_parser.place_line(line) >= 2 or re.fullmatch(r"\d{4,6}", line)
+                or re.fullmatch(r"[\u3400-\u9fff]{2,5}室", line)
                 or re.fullmatch(r"[\w\u3400-\u9fff -]{1,22}(?:會議室|教室|辦公室|醫院|演講廳|報告廳|活動中心)", line)):
             return location_parser.LocationMatch(line, (0, len(line)))
         return None
@@ -318,8 +514,21 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     text = text[: config.MAX_SELECTION_CHARS]
     if not normalize(text):
         return []
+    if (invitation := ical_parser.read_events(text, now.tzinfo)) is not None:
+        return invitation
     text, moves = reschedule.read(text, now)          # "由 12/29 改到 12/30": only the new time is left
-    events = _parse_events(text, now)
+    events = []
+    if not moves and "年" in text and ("、" in text or "及" in text):
+        # Only expand a single shared appointment. Other meetings, a second
+        # date field, and a multi-day span must not be multiplied by the list.
+        for day, version in date_parser.listed_dates(normalize(text)):
+            group = _parse_events(version, now)
+            if len(group) != 1 or group[0].date != day or group[0].several_days:
+                events.clear()
+                break
+            events.extend(group)
+    if not events:
+        events = _parse_events(text, now)
     for move in moves:
         for ev in events:
             if ev.moved_from is None and (len(events) == 1 or (ev.date, ev.start_time) == (move.new_date, move.new_start)):
@@ -328,20 +537,54 @@ def parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     return events
 
 
+_DAY_NUMBER = re.compile(
+    r"第 *(?P<zh>[一二兩三四五六七八九十]{1,3}|\d{1,2}) *[天日]|(?<![a-z])day *(?P<en>\d{1,2})(?!\d)", re.I)
+
+
+def _day_header(line: str, now: dt.datetime) -> Optional[tuple[int, str]]:
+    """Strip a day number only when the rest is empty or an explicit date."""
+    marker = _DAY_NUMBER.search(line)
+    if not marker:
+        return None
+    number = zh_to_int(marker["zh"] or marker["en"])
+    if not number:
+        return None
+    rest = (line[:marker.start()] + " " + line[marker.end():]).strip(" \t:()[]【】-")
+    if rest:
+        day = date_parser.find_date(rest, now)
+        if not day.date or day.end_date or mask_spans(rest, day.spans).strip():
+            return None
+    return number, rest
+
+
 def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     form = form_parser.parse_form(text, now)          # "場次名稱 / 2027 Chosen Festival / 場次日期 / ..."
-    if form:
+    if form is not None:
         return form
+    keep_rows_separate = False
+    row_titles: dict[str, str] = {}
     if _COLUMN_SEPARATOR.search(text):
-        text = "\n".join(_agenda_lines(text))
+        agenda = list(_agenda_lines(text, now, row_titles))
+        # A single table row still has explicit title, contact and speaker columns.
+        keep_rows_separate = bool(row_titles) or None in agenda
+        text = "\n".join(line for line in agenda if line is not None)
     lines = []                                        # (line, without its bullet, blank line before, is an item)
+    day_headers = {}
     for raw_line, blank_before, was_split in _segment(text, now):
         line = _BULLET.sub("", raw_line, count=1)
+        if header := _day_header(line, now):
+            # "Day 1: 11/30" can otherwise be read as the clock "1:11".
+            day_headers[len(lines)], line = header
         lines.append((raw_line, line, blank_before, was_split or _is_item(line, now)))
+    if lexicon.ALL_DAY_RE.search(text):
+        lines = [(raw, line, blank, is_item or whole)
+                 for (raw, line, blank, is_item), whole in zip(lines, _whole_days(lines, now))]
     named = [_is_named_first(line, now) for _, line, _, _ in lines]
     if sum(named) >= 2:                               # one such line alone is a meeting with its notes
         lines = [(raw, line, blank, is_item or n) for (raw, line, blank, is_item), n in zip(lines, named)]
-    if sum(is_item for *_, is_item in lines) < 2:
+    # Stay in agenda mode even with zero or one surviving item. Otherwise a
+    # bare date from a cancelled row could become an event of its own.
+    if not keep_rows_separate and sum(is_item for *_, is_item in lines) < 2:
         event = event_parser.parse_event(text, now)
         # A single meeting bypasses _attach_locations. Use the same confirmation
         # policy for an adjacent venue, but leave explicit form fields alone.
@@ -370,7 +613,9 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     locations: list[tuple[int, str, bool, Optional[_Item], bool]] = []   # (group, raw, separated, previous item, labeled)
     notes: list[tuple[int, str]] = []                                   # leftover text lines (line index, text)
     themes: dict[int, list[str]] = {}
+    first_day: Optional[dt.date] = None
     current_date: Optional[dt.date] = None
+    current_period = None
     current_flag = ""          # "" (explicit), or a note when the date was inherited / ambiguous
     group = 0
     shared_place = ""
@@ -379,18 +624,25 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
 
     for idx, (raw_line, line, blank_before, is_item) in enumerate(lines):
         if is_item:
-            ev = event_parser.parse_event(line, now, agenda_item=True)
+            ev = event_parser.parse_event(line, now, agenda_item=True, agenda_period=current_period)
             ev.source_text = raw_line
-            if ev.date is None and current_date is not None and "date" not in ev.ambiguous_fields:
-                ev.date = current_date
-                ev.missing_fields = [f for f in ev.missing_fields if f != "date"]
+            # A topic column can name a class or venue. It is not a location cell.
+            if not ev.title and ev.location and ev.location == row_titles.get(line):
+                ev.title, ev.location = ev.location, ""
+                event_parser.finalize(ev)
+            if ev.date is None and "date" not in ev.ambiguous_fields:
+                # An unresolved heading contributes a warning but no substitute calendar day.
+                if current_date is not None:
+                    ev.date = current_date
+                    ev.missing_fields = [f for f in ev.missing_fields if f != "date"]
                 if current_flag:
                     ev.ambiguous_fields.add("date")
                     ev.warnings.append(current_flag)
             elif ev.date is not None:
-                if current_date is not None and ev.date != current_date:
+                if (current_date is not None or current_flag) and ev.date != current_date:
                     group += 1
-                current_date, current_flag = ev.date, ""
+                    first_day = None
+                current_date, current_flag, current_period = ev.date, "", None
             title = ev.title or line
             role = "end" if _END_MARK.search(title) else "start" if _START_MARK.search(title) else "point"
             topic = _topic_of(title)
@@ -402,14 +654,40 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
             last_item, last_was_item = item, True
             continue
 
+        number = day_headers.get(idx)
+        if number and not line:
+            if number == 1:
+                first_day = current_date if not current_flag and not last_was_item else None
+            if first_day and (dt.date.max - first_day).days >= number - 1:
+                line = (first_day + dt.timedelta(days=number - 1)).isoformat()
+            else:
+                line = raw_line  # no anchor, e.g. an unconfirmed lunar heading
         dm = date_parser.find_date(line, now)
         rest = mask_spans(line, dm.spans).strip(" \t-:：,，、()（）[]【】")
-        if dm.date is not None and not _is_remark(line, dm) and not time_parser.find_time(mask_spans(line, dm.spans), dm.period_hint).start:
+        if ((dm.date is not None or (dm.ambiguous and dm.text)) and not _is_remark(line, dm)
+                and not time_parser.find_time(mask_spans(line, dm.spans), dm.period_hint).start):
             group += 1
             current_date = dm.date
+            if not number or dm.ambiguous:
+                first_day = None
+            elif number == 1:
+                first_day = dm.date
+            elif first_day and dm.date and (dm.date - first_day).days != number - 1:
+                first_day = None  # explicitly nonconsecutive dates
             current_flag = (f"The date “{dm.text}” was ambiguous: " + " ".join(dm.warnings)) if dm.ambiguous else ""
-            if rest:
+            heading_period = time_parser.agenda_period(rest)
+            current_period = heading_period or dm.period_hint
+            if rest and not heading_period:
                 themes.setdefault(group, []).append(rest)
+            last_was_item = False
+            continue
+        if period := time_parser.agenda_period(rest):
+            current_period = period
+            last_was_item = False
+            continue
+        common = _COMMON_VENUE.fullmatch(line)
+        if common:
+            shared_place = location_parser.current_place(common["place"])
             last_was_item = False
             continue
         loc = _is_location_line(line)
@@ -459,11 +737,17 @@ def _close(end: _Item, open_starts: list[_Item]) -> None:
         return
     target = matches[-1]                                          # innermost open start with that topic
     start_ev = target.event
-    if ev.start_time is None or start_ev.start_time is None or ev.start_time <= start_ev.start_time \
-            or ev.date != start_ev.date:
+    later_day = ev.date is not None and start_ev.date is not None and ev.date > start_ev.date
+    if (ev.start_time is None or start_ev.start_time is None
+            or (not later_day and (ev.date != start_ev.date or ev.start_time <= start_ev.start_time))):
         ev.warnings.append(f"“{end.text}” is not after “{target.text}”; they were not paired. Please check.")
         ev.ambiguous_fields.add("start_time")
         return
+    if later_day:
+        start_ev.end_date = ev.date
+        if "date" in ev.ambiguous_fields:
+            start_ev.ambiguous_fields.add("end_date")
+            start_ev.warnings.extend(ev.warnings)
     start_ev.end_time = ev.start_time
     start_ev.source_text += "\n" + end.text
     start_ev.defaulted_fields.discard("end_time")
@@ -473,18 +757,14 @@ def _close(end: _Item, open_starts: list[_Item]) -> None:
                                  + ("because it is the only open event." if ambiguous_pair
                                     else "(several matched; the most recent was used).") + " Please check.")
     open_starts.remove(target)
-    end.absorbed = True
+    end.paired_start = target
 
 
 def _attach_locations(items: list[_Item], locations: list[tuple[int, str, bool, Optional[_Item], bool]]) -> None:
     for group, raw, separated, previous, labeled in locations:
         loc = raw
         if previous is not None and not separated:
-            target = previous
-            if previous.absorbed:                                  # the line after "會議結束" belongs to the meeting
-                target = next((i for i in items if i.event.end_time == previous.event.start_time
-                               and i.event.date == previous.event.date and i.group == previous.group
-                               and not i.absorbed and i.role == "start"), previous)
+            target = previous.paired_start or previous
             if not target.event.location:
                 target.event.location = loc
                 target.event.source_text += "\n" + raw

@@ -28,6 +28,12 @@ def has_event_keyword(text: str) -> bool:
     return any(k in text for k in EVENT_KEYWORDS_ZH) or bool(EN_KEYWORD_RE.search(text))
 
 
+# A status at the end of a subject differs from a meeting about a cancellation policy.
+CANCELLED_EN_RE = re.compile(
+    r"\b(?:(?:has|have|had)\s+been\s+|(?:is|was|were|are)\s+)?"
+    r"(?:cancelled|canceled|called\s+off|postponed\s+(?:indefinitely|until\s+further\s+notice))[.! ]*$", re.I)
+
+
 # --- title cleanup ---------------------------------------------------------------
 FILLER_LEADING_ZH = (
     "請記得", "記得", "提醒我", "提醒", "麻煩", "請", "幫我", "我們要", "我要", "我們", "大家",

@@ -39,13 +39,19 @@ def clean_clause(clause: str) -> str:
     """Remove labels, fillers, connectors and edge punctuation from one clause."""
     s = tidy(lexicon.LABEL_RE.sub(" ", clause))
     s = re.sub(r"^(?:大家好|各位好|各位早安|同事們好|嗨|哈囉|早安|午安)[~、: ]+", "", s)
-    s = re.sub(r"\(\s*\)|\[\s*\]", "", s)
+    s = re.sub(r"\(\s*\)|\[\s*\]|【\s*】|〔\s*〕", "", s)
     s = re.sub(r"^\s*這[個場](?!月|禮拜|星期|[週周])\s*(?=\S{2})", "", s)
     s = re.sub(r"(?<=[\u3400-\u9fff])\s*(?:link|連結)\s*$", "", s, flags=re.I)      # where a link was meant to be
     previous = None
     while s and s != previous:
         previous = s
-        s = s.strip(_EDGE_PUNCT)
+        # Preserve a balanced qualifier at the end of a name, but keep stripping
+        # outer punctuation around an entire clause.
+        trimmed = s.strip(_EDGE_PUNCT.replace(")", ""))
+        if trimmed.endswith(")") and trimmed.count("(") == trimmed.count(")"):
+            s = trimmed
+        else:
+            s = s.strip(_EDGE_PUNCT)
         s = lexicon.FILLER_LEADING_EN_RE.sub("", s)
         s = lexicon.CONNECTOR_LEADING_EN_RE.sub("", s)
         s = lexicon.TRAILING_PHRASE_RE.sub("", s)
@@ -55,6 +61,8 @@ def clean_clause(clause: str) -> str:
 
 
 def _capitalize(s: str) -> str:
+    if re.match(r"^[a-z]+\d", s):  # identifiers keep their original case
+        return s
     return s[:1].upper() + s[1:] if s[:1].isalpha() and s[:1].islower() else s
 
 
