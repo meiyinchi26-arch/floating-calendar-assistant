@@ -1,7 +1,7 @@
 """Constants shared by every platform."""
 from __future__ import annotations
 
-APP_VERSION = "1.2.0"  # of the Windows and the Android app; a release is the git tag "v" + this (see docs/RELEASE.md)
+APP_VERSION = "1.2.1"  # of the Windows and the Android app; a release is the git tag "v" + this (see docs/RELEASE.md)
 
 DEFAULT_TIMEZONE = "Asia/Taipei"
 COMMON_TIMEZONES = ("Asia/Taipei", "Asia/Tokyo", "Asia/Hong_Kong", "Asia/Singapore", "UTC",
