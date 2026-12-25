@@ -116,3 +116,30 @@ def test_long_lists_are_read_quickly(text):
     start = time.perf_counter()
     parse_capture(text, NOW, 60, [])
     assert time.perf_counter() - start < 2           # took 4 to 6 seconds
+
+
+def test_an_invitation_names_its_event_in_quotes():
+    [event] = read("大家好,誠摯邀請您出席『2026感謝有你・範例聯合尾牙』！\n1.日期時間:2027年1月12日 星期二 18:00 \n"
+                   "2.地點:範例台菜料理(中山店) 臺南市東區範例路1號\n3.報名截止：2026年12月15日 17:00")
+    assert event[:3] == ("2026感謝有你・範例聯合尾牙", "01-12", "18:00") and event[4].startswith("範例台菜料理(中山店)")
+    assert read("歡迎參加「春季聯誼餐會」，1/12 18:00 在君悅酒店") == [("春季聯誼餐會", "01-12", "18:00", None, "君悅酒店")]
+
+
+def spans(text):
+    return [(e.title, f"{e.date:%m-%d}", e.end_date and f"{e.end_date:%m-%d}", e.is_all_day)
+            for e in parse_capture(text, NOW, 60, [])]
+
+
+def test_rows_with_days_of_their_own_are_separate_events():
+    assert spans("※ 路口安裝\n- RSU 表定 1/25-2/12\n- OBU 表定 2/19-3/5") == [
+        ("路口安裝 RSU", "01-25", "02-12", True), ("路口安裝 OBU", "02-19", "03-05", True)]
+    assert spans("1. 測試 1/25~2/12\n2. 驗收 2/19~3/5\n請大家配合") == [
+        ("測試", "01-25", "02-12", True), ("驗收", "02-19", "03-05", True)]
+
+
+@pytest.mark.parametrize("text", [
+    "報名期間 1/1-1/10\n活動期間 2/1-2/5\n春季路跑",
+    "春季展覽\n展期:1/25-2/12\n地點:高雄展覽館",
+])
+def test_periods_of_one_event_are_not_separate_events(text):
+    assert len(parse_capture(text, NOW, 60, [])) == 1

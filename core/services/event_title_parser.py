@@ -105,6 +105,19 @@ _BRACKETED = re.compile(r"^[ \t]*[【〔〖\[](?P<name>[^【】〔〕〖〗\[\]\
 _NOTICE_WORD = re.compile(r"(?:通知[單書]?|公告|通告|邀請函?|提醒)$")
 
 
+# "誠摯邀請您出席『2026 感謝有你聯合尾牙』！": the invitation says what the event is called.
+_INVITED_TO = re.compile(
+    r"(?:邀請?|歡迎|敬請|誠摯|期待|請)[^\n『「《〈【“\"。!?！？]{0,20}(?:出席|參加|參與|蒞臨|共襄盛舉)[^\n『「《〈【“\"。!?！？]{0,12}"
+    r"(?:『(?P<a>[^』\n]{2,80})』|「(?P<b>[^」\n]{2,80})」|《(?P<c>[^》\n]{2,80})》|〈(?P<d>[^〉\n]{2,80})〉"
+    r"|【(?P<e>[^】\n]{2,80})】|“(?P<f>[^”\n]{2,80})”|\"(?P<g>[^\"\n]{2,80})\")")
+
+
+def invited_title(text: str) -> str:
+    """The quoted name in an invitation, as written; "" when there is none or it could be one of several."""
+    names = {next(filter(None, m.groups())).strip() for m in _INVITED_TO.finditer(text)}
+    return _truncate(names.pop()) if len(names) == 1 else ""
+
+
 def _is_only_a_keyword(s: str) -> bool:
     return s in lexicon.EVENT_KEYWORDS_ZH or bool(lexicon.EN_KEYWORD_RE.fullmatch(s))
 

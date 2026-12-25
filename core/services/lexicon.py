@@ -37,9 +37,9 @@ CANCELLED_EN_RE = re.compile(
 # --- title cleanup ---------------------------------------------------------------
 FILLER_LEADING_ZH = (
     "請記得", "記得", "提醒我", "提醒", "麻煩", "請", "幫我", "我們要", "我要", "我們", "大家",
-    "預計", "準備", "需要", "要", "得", "將", "關於", "有關",
+    "預計", "準備", "需要", "要", "得", "將", "關於", "有關", "表定",
 )
-FILLER_TRAILING_ZH = ("的", "在", "於", "和", "跟", "與", "及", "並", "了", "喔", "哦", "吧", "囉", "啦", "唷")
+FILLER_TRAILING_ZH = ("表定", "的", "在", "於", "和", "跟", "與", "及", "並", "了", "喔", "哦", "吧", "囉", "啦", "唷")
 FILLER_LEADING_EN_RE = re.compile(
     r"^(?:please\s+|remind\s+me\s+to\s+|reminder\s*:?\s*|don'?t\s+forget\s+to\s+|let'?s\s+|lets\s+|"
     r"we(?:'ll|\s+will)\s+|i\s+have\s+an?\s+|we\s+have\s+an?\s+|there\s+is\s+an?\s+|there'?s\s+an?\s+|"

@@ -234,6 +234,9 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False,
         rest = event_title_parser.extract_title(mask_spans(work, [headline[0]]))
         title = event_title_parser.TitleResult(event_title_parser.headline_title(headline[2]),
                                                "; ".join(p for p in (rest.title, rest.description) if p), True)
+    if not agenda_item and (invited := event_title_parser.invited_title(text)):
+        notes = [p for p in (title.title, *title.description.split("; ")) if p and normalize(invited) not in p]
+        title = event_title_parser.TitleResult(invited, "; ".join(notes), True)
     if title.title.endswith(")") and "（" in text:
         written = title.title.replace("(", "（").replace(")", "）")
         if written in text and title.title not in text:

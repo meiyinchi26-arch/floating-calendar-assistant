@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from core.models.calendar_event import CalendarEvent
-from core.services import contact_parser, date_parser, event_parser, location_parser, time_parser
+from core.services import contact_parser, date_parser, event_parser, event_title_parser, location_parser, time_parser
 from core.services.text_preprocessor import mask_spans, normalize, tidy, zh_to_int
 
 _ZH_PREFIX = r"[\u3400-\u9fff]{0,4}?"
@@ -708,7 +708,10 @@ def _parse_form(text: str, now: dt.datetime,
         if sum(k == "work" for k, _, _ in fields) == 1:
             fields = [("title" if k == "work" else k, label, v) for k, label, v in fields]
             kinds.add("title")
-    if kinds & {"ancillary", "credit"} and "when" in kinds and "title" not in kinds:
+    invited = event_title_parser.invited_title(text) if "when" in kinds and "title" not in kinds else ""
+    if invited:
+        records.append(_Record(title=invited))
+    elif kinds & {"ancillary", "credit"} and "when" in kinds and "title" not in kinds:
         # Skip leading credits when looking for an unlabelled heading.
         heading = ""
         for line in normalized.splitlines():

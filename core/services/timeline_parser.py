@@ -115,6 +115,41 @@ def _whole_days(lines: list[tuple[str, str, bool, bool]], now: dt.datetime) -> l
             for i, (_, line, _, _) in enumerate(lines)]
 
 
+_ROW_MARK = re.compile(r"^\s*(?:[-•*·・>►▶■□◆◇→]|[①-⑳]|\(?\d{1,2}[.)、）]\)?)\s*")
+_NOT_A_ROW = re.compile(
+    r"報名|報到|截止|售票|開賣|購票|預售|早鳥|優惠|休館|公休|繳費|收件|[,，。;；?？!！]|(?:時間|日期|時段|期間|期限|展期|檔期)[\s:：]*$")
+
+
+def _dated_rows(lines: list[tuple[str, str, bool, bool]], now: dt.datetime) -> list[bool]:
+    """"- RSU 1/25-2/12" and "- OBU 2/19-3/5": rows of a plan, each with a name and days of its own but no clock.
+
+    At least two rows, one of them over several days. A row for a single day must be marked as a list entry.
+    """
+    rows, ranges = [], 0
+    for raw, line, _, _ in lines:
+        dm, work, tm = _probe(line, now)
+        name = mask_spans(work, dm.spans).strip(" \t-:：()（）")
+        row = bool(dm.date and not tm.start and not dm.alternatives and len(line) <= 60
+                   and (dm.end_date or _ROW_MARK.match(raw))
+                   and len(_LETTER.findall(name)) >= 2 and not _NOT_A_ROW.search(name))
+        rows.append(row)
+        ranges += row and bool(dm.end_date)
+    return rows if sum(rows) >= 2 and ranges else [False] * len(lines)
+
+
+def _rows_heading(lines: list[tuple[str, str, bool, bool]], rows: list[bool], now: dt.datetime) -> tuple[int, str]:
+    """The short line right above the rows ("※ 路口安裝") says what they are about: (its index, its text) or (-1, "")."""
+    index = rows.index(True) - 1 if True in rows else -1
+    if index < 0:
+        return -1, ""
+    text = lines[index][1].strip(" \t※★☆●○■□◆◇#*【】[]〔〕:：")
+    dm, _, tm = _probe(lines[index][1], now)
+    if (dm.date or dm.ambiguous or tm.start or not 2 <= len(text) <= 20 or not _LETTER.search(text)
+            or _NOT_A_ROW.search(text) or re.search(r"[:：]", text) or re.match(r"(?:大家|各位|您|你)好|[Hh](?:i|ello)\b|Dear\b", text)):
+        return -1, ""
+    return index, text
+
+
 def _is_remark(line: str, dm: date_parser.DateMatch) -> bool:
     """"經今天再跟老師確認，...": a sentence that mentions a day is not the heading of a new day."""
     before = line[:min((s for s, _ in dm.spans), default=0)]
@@ -579,6 +614,9 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     if lexicon.ALL_DAY_RE.search(text):
         lines = [(raw, line, blank, is_item or whole)
                  for (raw, line, blank, is_item), whole in zip(lines, _whole_days(lines, now))]
+    rows = _dated_rows(lines, now)
+    heading_at, heading = _rows_heading(lines, rows, now)
+    lines = [(raw, line, blank, is_item or row) for (raw, line, blank, is_item), row in zip(lines, rows)]
     named = [_is_named_first(line, now) for _, line, _, _ in lines]
     if sum(named) >= 2:                               # one such line alone is a meeting with its notes
         lines = [(raw, line, blank, is_item or n) for (raw, line, blank, is_item), n in zip(lines, named)]
@@ -623,6 +661,8 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
     last_was_item = False
 
     for idx, (raw_line, line, blank_before, is_item) in enumerate(lines):
+        if idx == heading_at:
+            continue
         if is_item:
             ev = event_parser.parse_event(line, now, agenda_item=True, agenda_period=current_period)
             ev.source_text = raw_line
@@ -643,6 +683,8 @@ def _parse_events(text: str, now: dt.datetime) -> list[CalendarEvent]:
                     group += 1
                     first_day = None
                 current_date, current_flag, current_period = ev.date, "", None
+            if heading and rows[idx] and ev.title and heading not in ev.title:
+                ev.title = f"{heading} {ev.title}"          # "RSU" alone would not say what is planned
             title = ev.title or line
             role = "end" if _END_MARK.search(title) else "start" if _START_MARK.search(title) else "point"
             topic = _topic_of(title)
