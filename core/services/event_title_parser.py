@@ -39,13 +39,19 @@ def clean_clause(clause: str) -> str:
     """Remove labels, fillers, connectors and edge punctuation from one clause."""
     s = tidy(lexicon.LABEL_RE.sub(" ", clause))
     s = re.sub(r"^(?:大家好|各位好|各位早安|同事們好|嗨|哈囉|早安|午安)[~、: ]+", "", s)
-    s = re.sub(r"\(\s*\)|\[\s*\]", "", s)
+    s = re.sub(r"\(\s*\)|\[\s*\]|【\s*】|〔\s*〕", "", s)
     s = re.sub(r"^\s*這[個場](?!月|禮拜|星期|[週周])\s*(?=\S{2})", "", s)
     s = re.sub(r"(?<=[\u3400-\u9fff])\s*(?:link|連結)\s*$", "", s, flags=re.I)      # where a link was meant to be
     previous = None
     while s and s != previous:
         previous = s
-        s = s.strip(_EDGE_PUNCT)
+        # Preserve a balanced qualifier at the end of a name, but keep stripping
+        # outer punctuation around an entire clause.
+        trimmed = s.strip(_EDGE_PUNCT.replace(")", ""))
+        if trimmed.endswith(")") and trimmed.count("(") == trimmed.count(")"):
+            s = trimmed
+        else:
+            s = s.strip(_EDGE_PUNCT)
         s = lexicon.FILLER_LEADING_EN_RE.sub("", s)
         s = lexicon.CONNECTOR_LEADING_EN_RE.sub("", s)
         s = lexicon.TRAILING_PHRASE_RE.sub("", s)
@@ -55,6 +61,8 @@ def clean_clause(clause: str) -> str:
 
 
 def _capitalize(s: str) -> str:
+    if re.match(r"^[a-z]+\d", s):  # identifiers keep their original case
+        return s
     return s[:1].upper() + s[1:] if s[:1].isalpha() and s[:1].islower() else s
 
 
@@ -95,6 +103,19 @@ def _meaningful(s: str) -> bool:
 # "【管理會議通知】會議日期:…": the name of a notice stands in brackets at the start of a line.
 _BRACKETED = re.compile(r"^[ \t]*[【〔〖\[](?P<name>[^【】〔〕〖〗\[\]\n]+)[】〕〗\]](?P<rest>[^\n]*)", re.M)
 _NOTICE_WORD = re.compile(r"(?:通知[單書]?|公告|通告|邀請函?|提醒)$")
+
+
+# "誠摯邀請您出席『2026 感謝有你聯合尾牙』！": the invitation says what the event is called.
+_INVITED_TO = re.compile(
+    r"(?:邀請?|歡迎|敬請|誠摯|期待|請)[^\n『「《〈【“\"。!?！？]{0,20}(?:出席|參加|參與|蒞臨|共襄盛舉)[^\n『「《〈【“\"。!?！？]{0,12}"
+    r"(?:『(?P<a>[^』\n]{2,80})』|「(?P<b>[^」\n]{2,80})」|《(?P<c>[^》\n]{2,80})》|〈(?P<d>[^〉\n]{2,80})〉"
+    r"|【(?P<e>[^】\n]{2,80})】|“(?P<f>[^”\n]{2,80})”|\"(?P<g>[^\"\n]{2,80})\")")
+
+
+def invited_title(text: str) -> str:
+    """The quoted name in an invitation, as written; "" when there is none or it could be one of several."""
+    names = {next(filter(None, m.groups())).strip() for m in _INVITED_TO.finditer(text)}
+    return _truncate(names.pop()) if len(names) == 1 else ""
 
 
 def _is_only_a_keyword(s: str) -> bool:

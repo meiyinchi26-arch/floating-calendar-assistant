@@ -121,9 +121,35 @@ def _headline(text: str, normalized: str, work: str) -> Optional[tuple[tuple[int
     return (0, end), line, (written if normalize(written) == line else line)
 
 
-def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> CalendarEvent:
+_LOCAL_TIMESTAMP = re.compile(
+    r"(?<!\S)(?P<y>(?:19|20)\d{2})(?P<sep>-?)(?P<mo>\d{2})(?P=sep)(?P<d>\d{2})"
+    r"T(?P<h>[01]\d|2[0-3])(?P<colon>:?)(?P<m>[0-5]\d)(?:(?P=colon)00)?(?=$|[\s,;。])")
+
+
+def expand_local_timestamp(text: str, *, time_field: bool = False) -> str:
+    """Separate local dates and times; do not reinterpret UTC, offsets or IDs."""
+    if time_field and re.fullmatch(r"\d{12}", text):
+        # Without T, only accept a complete time field, never a number in prose.
+        candidate = text[:8] + "T" + text[8:]
+        expanded = expand_local_timestamp(candidate)
+        return text if expanded == candidate else expanded
+    if "T" not in text:
+        return text
+
+    def expand(m: re.Match) -> str:
+        try:
+            day = dt.date(int(m["y"]), int(m["mo"]), int(m["d"]))
+        except ValueError:
+            return m[0]
+        return f"{day.isoformat()} {m['h']}:{m['m']}"
+
+    return _LOCAL_TIMESTAMP.sub(expand, text)
+
+
+def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False,
+                agenda_period: Optional[str] = None) -> CalendarEvent:
     """Extract an event from selected text. ``now`` must be timezone-aware (Asia/Taipei by default)."""
-    work = normalize(text[: config.MAX_SELECTION_CHARS])
+    work = expand_local_timestamp(normalize(text[: config.MAX_SELECTION_CHARS]))
     normalized = work
     warnings: list[str] = []
 
@@ -134,7 +160,7 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
     work = mask_spans(work, [span for _, span in emails])
     guests = list(dict.fromkeys(e for e, _ in emails))
 
-    dates = date_parser.find_date(work, now)
+    dates = date_parser.find_date(work, now, agenda_item=agenda_item)
     work = mask_spans(work, dates.spans)
     warnings.extend(dates.warnings)
     choices = []
@@ -147,7 +173,9 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
         work = mask_spans(work, [all_day.span()])
     period_all_day = False
 
-    times = time_parser.find_time(work, dates.period_hint,
+    # A new explicit date starts a new group, even on a timed row.
+    period = dates.period_hint if dates.spans else agenda_period
+    times = time_parser.find_time(work, period,
                                   allow_noon=not all_day and (agenda_item or dates.date is not None))
     several_days_all_day = False
     daily_hours = ""
@@ -161,6 +189,24 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
         choices.append("候選時間：" + work[options[0]:times.spans[-1][1]].strip())
         times = time_parser.TimeMatch(spans=[options], ambiguous=True,
                                       warnings=["Choose a proposed time and check AM/PM."])
+    if not all_day and not dates.spans and not times.spans:
+        offset = time_parser.interval_in(work, duration=False)
+        base = now.replace(tzinfo=None, second=0, microsecond=0)
+        if offset and dt.datetime.max - base >= offset[0]:
+            delta, span = offset
+            start = base + delta
+            dates.date, times.start = start.date(), start.time()
+            times.spans.append(span)
+    if not all_day and dates.date and times.start and not (times.end or dates.end_date or times.ambiguous):
+        duration = time_parser.interval_in(work, duration=True)
+        base = dt.datetime.combine(dates.date, times.start)
+        if duration and dt.datetime.max - base >= duration[0]:
+            delta, span = duration
+            finish = base + delta
+            times.end = finish.time()
+            if finish.date() != dates.date:
+                dates.end_date = finish.date()
+            times.spans.append(span)
     work = mask_spans(work, times.spans)
     warnings.extend(times.warnings)
     if dates.all_day_hint and not options and not all_day and not (times.start or times.end):
@@ -174,6 +220,8 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
         location = location_parser.find_place_line(work, skip=headline[0] if headline else None)
     if location.span:
         work = mask_spans(work, [location.span])
+        if location.note:
+            choices.append(location.note)
 
     recurring = lexicon.RECURRING_RE.search(text)
     if recurring:
@@ -186,6 +234,13 @@ def parse_event(text: str, now: dt.datetime, *, agenda_item: bool = False) -> Ca
         rest = event_title_parser.extract_title(mask_spans(work, [headline[0]]))
         title = event_title_parser.TitleResult(event_title_parser.headline_title(headline[2]),
                                                "; ".join(p for p in (rest.title, rest.description) if p), True)
+    if not agenda_item and (invited := event_title_parser.invited_title(text)):
+        notes = [p for p in (title.title, *title.description.split("; ")) if p and normalize(invited) not in p]
+        title = event_title_parser.TitleResult(invited, "; ".join(notes), True)
+    if title.title.endswith(")") and "（" in text:
+        written = title.title.replace("(", "（").replace(")", "）")
+        if written in text and title.title not in text:
+            title.title = written
     if daily_hours:
         title.description = "\n".join(p for p in (daily_hours, title.description) if p)
     if title.title and not title.reliable:
