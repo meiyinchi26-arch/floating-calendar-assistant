@@ -14,6 +14,7 @@ import config
 
 log = logging.getLogger(__name__)
 _TOKEN_USER = "google_oauth_token"
+_NO_LIBRARIES = "This copy of the program is incomplete: its Google sign-in part could not be loaded. Please install it again."
 
 
 class AuthError(Exception):
@@ -100,6 +101,10 @@ class GoogleAuth:
             return None
         try:
             from google.oauth2.credentials import Credentials
+        except ImportError as exc:         # a broken program, not a broken sign-in: keep the token
+            log.error("Google sign-in libraries could not be loaded: %s", exc)
+            raise AuthError(_NO_LIBRARIES) from exc
+        try:
             return Credentials.from_authorized_user_info(json.loads(raw), self._scopes)
         except Exception:  # noqa: BLE001 - corrupted or scope-mismatched token
             log.warning("Stored Google sign-in is unreadable; it will be discarded")
@@ -144,7 +149,8 @@ class GoogleAuth:
         try:
             from google_auth_oauthlib.flow import InstalledAppFlow
         except ImportError as exc:
-            raise AuthError("google-auth-oauthlib is not installed (pip install -r requirements.txt).") from exc
+            log.error("Google sign-in libraries could not be loaded: %s", exc)
+            raise AuthError(_NO_LIBRARIES) from exc
         flow = InstalledAppFlow.from_client_secrets_file(str(self._secret_path), self._scopes)
         try:
             creds = flow.run_local_server(
@@ -162,7 +168,10 @@ class GoogleAuth:
         return creds
 
     def sign_out(self) -> None:
-        creds = self._load()
+        try:
+            creds = self._load()
+        except AuthError:                  # it cannot be revoked at Google, but is still forgotten here
+            creds = None
         if creds is not None and getattr(creds, "token", None):
             try:  # best effort: revoke at Google, then forget locally
                 import requests

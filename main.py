@@ -59,11 +59,27 @@ def run() -> int:
     return app.exec()
 
 
+def check_build() -> int:
+    """"--check-build": can the packaged program load what it only needs later? build_exe.ps1 stops if not."""
+    import importlib
+    failed = 0
+    for name in ("google.oauth2.credentials", "google.auth.transport.requests", "google_auth_oauthlib.flow",
+                 "googleapiclient.discovery", "keyring.backends.Windows", "win32clipboard", "dateparser"):
+        try:
+            importlib.import_module(name)
+        except Exception:  # noqa: BLE001 - report every one of them
+            log.exception("Build check: %s could not be loaded", name)
+            failed += 1
+    return 1 if failed else 0
+
+
 def main() -> int:
     if sys.platform != "win32":
         print(f"{config.APP_NAME} runs on Windows only.")
         return 1
     setup_logging()
+    if "--check-build" in sys.argv[1:]:
+        return check_build()
     lock = acquire_single_instance_lock()
     if lock is None:
         log.info("Another instance is already running; exiting.")

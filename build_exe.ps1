@@ -29,6 +29,8 @@ $old = "dist\FloatingCalendarAssistant"
 Remove-Folder build
 & $py -m PyInstaller packaging\FloatingCalendarAssistant.spec --noconfirm --distpath build\dist --workpath build\work
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed." }
+$check = Start-Process "$new\FloatingCalendarAssistant.exe" "--check-build" -Wait -PassThru
+if ($check.ExitCode -ne 0) { throw "The program was built, but a part of it does not load. See app.log in %APPDATA%\FloatingCalendarAssistant." }
 Copy-Item README.txt $new
 $credentials = "credentials.json", "$old\credentials.json" | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($credentials) { Copy-Item $credentials $new; Write-Host "$credentials copied next to the .exe." }
