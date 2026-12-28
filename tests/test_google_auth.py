@@ -1,4 +1,5 @@
 import json
+import sys
 
 import pytest
 
@@ -92,3 +93,16 @@ def test_credentials_are_found_in_appdata_or_next_to_the_program(tmp_path, monke
     assert auth.has_client_secret() and auth.client_secret_path == prog / "credentials.json"
     (data / "credentials.json").write_text("{}")                      # %APPDATA% wins when both exist
     assert auth.client_secret_path == data / "credentials.json"
+
+
+def test_a_library_that_does_not_load_keeps_the_saved_sign_in(tmp_path, monkeypatch):
+    """The 1.2.0 and 1.2.1 programs could not load cryptography, and then threw the sign-in away."""
+    store = MemStore('{"token": "x"}')
+    a = auth(tmp_path, store)
+    monkeypatch.setitem(sys.modules, "google.oauth2.credentials", None)      # makes the import fail
+    with pytest.raises(AuthError, match="incomplete"):
+        a.get_credentials()
+    assert store.load() == '{"token": "x"}'
+    assert a.is_signed_in() is False
+    a.sign_out()
+    assert store.load() is None

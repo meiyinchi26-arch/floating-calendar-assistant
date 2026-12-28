@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.15"
+          python-version: "3.14"             # on 3.15, cryptography needs python3t.dll, which PyInstaller leaves out
           cache: pip
           cache-dependency-path: requirements*.txt
       - name: The tag must be the version in core/config.py
