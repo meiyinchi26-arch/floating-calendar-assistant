@@ -23,7 +23,9 @@ def _moment(value):
 class FakeGoogle:
     def __init__(self, token="good-token"):
         self.token = token
+        self.others = {}          # token -> address of another account, which has only its primary calendar
         self.events = {}          # id -> body, as created
+        self.creators = {}        # id -> token it was created with
         self.requests = []        # (method, path, query)
         self.fail_titles = set()  # answered with 400
         self.drop_answers = 0     # store the event, then close the connection without answering
@@ -45,12 +47,15 @@ class FakeGoogle:
             def _error(self, status, reason):
                 self._answer(status, {"error": {"errors": [{"reason": reason}]}})
 
+            def _token(self):
+                return self.headers.get("Authorization", "").removeprefix("Bearer ")
+
             def _start(self):
                 url = urllib.parse.urlsplit(self.path)
                 outer.requests.append((self.command, urllib.parse.unquote(url.path), dict(urllib.parse.parse_qsl(url.query))))
                 size = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(size)) if size else None
-                if self.headers.get("Authorization") != f"Bearer {outer.token}":
+                if self._token() != outer.token and self._token() not in outer.others:
                     self._error(401, "authError")
                     return None
                 return url.path, body
@@ -61,6 +66,10 @@ class FakeGoogle:
                     return
                 query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
                 if started[0].endswith("/calendarList"):
+                    if self._token() in outer.others:
+                        email = outer.others[self._token()]
+                        return self._answer(200, {"items": [
+                            {"id": email, "summary": email, "primary": True, "accessRole": "owner"}]})
                     least = _ROLES.index(query.get("minAccessRole", "freeBusyReader"))
                     return self._answer(200, {"items": [c for c in CALENDARS if _ROLES.index(c["accessRole"]) >= least]})
                 if started[0].endswith("/events"):
@@ -114,6 +123,7 @@ class FakeGoogle:
                 if body["id"] in outer.events:
                     return self._error(409, "duplicate")
                 outer.events[body["id"]] = body
+                outer.creators[body["id"]] = self._token()
                 if outer.drop_answers:
                     outer.drop_answers -= 1
                     self.close_connection = True

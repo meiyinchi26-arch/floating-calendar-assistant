@@ -124,6 +124,39 @@ def test_settings_are_remembered(tmp_path):
     assert saved["timezones"][0] == "Asia/Seoul"
 
 
+def test_each_account_keeps_its_calendar(tmp_path):
+    path = str(tmp_path / "settings.json")
+    api.save_settings(path, json.dumps({"calendar_id": "work"}))
+    old = json.loads(api.load_settings(path))
+    assert (old["accounts"], old["account"], old["accounts_known"]) == ([], "", False)
+
+    def state(text):
+        saved = json.loads(text)
+        assert saved == json.loads(api.load_settings(path)) and saved["accounts_known"]
+        return saved["accounts"], saved["account"], saved["calendar_id"]
+
+    assert state(api.add_account(path, "me@example.com")) == (["me@example.com"], "me@example.com", "work")
+    both = ["me@example.com", "amy@example.com"]
+    assert state(api.add_account(path, "amy@example.com")) == (both, "amy@example.com", "primary")
+    assert state(api.choose_calendar(path, "amy@example.com", "team")) == (both, "amy@example.com", "team")
+    assert state(api.select_account(path, "me@example.com")) == (both, "me@example.com", "work")
+    assert state(api.select_account(path, "nobody@example.com")) == (both, "me@example.com", "work")
+    assert state(api.choose_calendar(path, "nobody@example.com", "x")) == (both, "me@example.com", "work")
+    api.save_settings(path, json.dumps({"reminder_minutes": 30}))          # changes nothing about the accounts
+    assert state(api.load_settings(path)) == (both, "me@example.com", "work")
+    assert state(api.remove_account(path, "me@example.com")) == (both[1:], "amy@example.com", "team")
+    # The same account, as another list on the phone spells it.
+    assert state(api.add_account(path, "Amy@example.com")) == (["Amy@example.com"], "Amy@example.com", "team")
+    assert state(api.remove_account(path, "Amy@example.com")) == ([], "", "primary")
+
+
+def test_damaged_account_settings_are_repaired(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"accounts": ["me@example.com", 3], "account": ["x"], "calendar_ids": [1]}), encoding="utf-8")
+    saved = json.loads(api.load_settings(str(path)))
+    assert (saved["accounts"], saved["account"], saved["calendar_id"]) == (["me@example.com"], "me@example.com", "primary")
+
+
 @pytest.mark.parametrize("changes", [{"reminder_minutes": -1}, {"timezone": "Asia/Nowhere"}, {"save": 1, "nonsense": 2}])
 def test_a_bad_setting_changes_nothing(tmp_path, changes):
     path = str(tmp_path / "settings.json")

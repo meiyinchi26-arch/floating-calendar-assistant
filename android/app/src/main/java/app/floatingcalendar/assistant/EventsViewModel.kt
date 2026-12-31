@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 /** A draft on the screen. [check] is null while an edit is being validated. */
@@ -39,6 +41,12 @@ enum class Phase { EMPTY, READING, READY, FAILED }
 
 enum class Google { UNKNOWN, SIGNED_OUT, SIGNED_IN }
 
+/** A screen of Google's or Android's, to be opened by the activity. */
+sealed interface GoogleScreen {
+    data class ChooseAccount(val intent: Intent) : GoogleScreen
+    data class Agree(val screen: PendingIntent) : GoogleScreen
+}
+
 /** Reads the text, keeps the edits, signs in and creates the events. Survives rotating the phone. */
 class EventsViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val core = Core(app)
@@ -52,6 +60,10 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         private set
     var creating by mutableStateOf(false)
         private set
+    /** An answer of the sign-in screens is being worked on, or an account signed out. */
+    private var signingIn by mutableStateOf(false)
+
+    /** Whether the selected account is connected. */
     var google by mutableStateOf(Google.UNKNOWN)
         private set
     var calendars by mutableStateOf(emptyList<GoogleCalendar>())
@@ -67,18 +79,30 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     var progress by mutableStateOf(0 to 0)
         private set
 
-    /** Google's sign-in screen, to be opened by the activity (which then calls [onScreenOpened]). */
-    var screenToOpen by mutableStateOf<PendingIntent?>(null)
+    /** To be opened by the activity, which then calls [onScreenOpened]. */
+    var screenToOpen by mutableStateOf<GoogleScreen?>(null)
         private set
 
-    /** The id of the primary calendar is the address of the account. */
-    val account: String? get() = calendars.firstOrNull { it.primary }?.id
+    /** Ask whether the invitations may be sent from [account]. */
+    var confirmSender by mutableStateOf(false)
+        private set
+
+    /** The address of the selected account. */
+    val account: String? get() = prefs.account.ifEmpty { null }
+    val busy: Boolean get() = creating || signingIn
+
+    /** The guests who get an invitation. */
+    val invited: List<String>
+        get() = remaining.filter { it.move == null && it.draft.invite }.flatMap { it.draft.guests.split(GUEST_SEPARATORS) }
+            .filter(String::isNotEmpty).distinctBy(String::lowercase)
     val remaining: List<Item> get() = items.filter { it.toCreate }
-    val canCreate: Boolean get() = !creating && remaining.isNotEmpty() && remaining.all { it.check?.valid == true }
+    val canCreate: Boolean get() = !busy && remaining.isNotEmpty() && remaining.all { it.check?.valid == true }
 
     private var text: String? = null
     private var reading: Job? = null
     private var createAfterSignIn = false
+    private var connecting: Job? = null
+    private val saving = Mutex() // the changes reach the file in the order they were made
     private var conflictCheck: Job? = null
     private var conflictsCheckedFor: Any? = null
     private var similarSearch: Job? = null
@@ -87,10 +111,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     private val loading = viewModelScope.launch { guarded { prefs = core.loadPrefs() } }
 
     init {
-        viewModelScope.launch {
-            loading.join()
-            connect(ask = false)
-        }
+        connect()
     }
 
     /** Change settings; they apply to the next text that is read. */
@@ -104,7 +125,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
             similarSearchedFor = null
             lookInCalendars()
         }
-        viewModelScope.launch { guarded { core.savePrefs(changes) } }
+        viewModelScope.launch { guarded { saving.withLock { core.savePrefs(changes) } } }
     }
 
     // -- text and edits ------------------------------------------------------------------------------
@@ -191,59 +212,164 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
 
     // -- Google --------------------------------------------------------------------------------------
 
+    /** Connect the selected account again, or the first one. */
     fun signIn() {
+        val email = account ?: return addAccount()
+        if (busy) return
         message = null
-        viewModelScope.launch { connect(ask = true) }
+        finishSignIn(email) { access.request(email) }
     }
 
-    fun signOut() {
-        val email = account ?: return
-        viewModelScope.launch {
-            if (guarded { access.revoke(email) }) {
-                calendars = emptyList()
-                google = Google.SIGNED_OUT
-                chooseCalendar("primary")
-            }
-        }
-    }
-
-    fun chooseCalendar(id: String) = change(prefs.copy(calendarId = id))
-
-    /** Get the list of calendars. Google's screen and errors are shown only if the user asked for it ([ask]). */
-    private suspend fun connect(ask: Boolean) {
-        try {
-            when (val result = access.request()) {
-                is Access.Granted -> loadCalendars(result.token, report = ask)
-                is Access.AskUser -> {
-                    google = Google.SIGNED_OUT
-                    if (ask) screenToOpen = result.screen
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            google = Google.SIGNED_OUT
-            if (ask) signInFailed(e)
-        }
+    /** Let the user choose an account of the phone, or add one to it. */
+    fun addAccount() {
+        if (busy) return
+        message = null
+        createAfterSignIn = false
+        screenToOpen = GoogleScreen.ChooseAccount(access.chooser())
     }
 
     fun onScreenOpened() {
         screenToOpen = null
     }
 
+    fun onAccountChosen(result: Intent?) {
+        val email = access.chosen(result)
+        if (email == null) {
+            createAfterSignIn = false
+            message = Message(R.string.sign_in_cancelled)
+        } else {
+            finishSignIn(email) { access.request(email) }
+        }
+    }
+
     fun onScreenResult(result: Intent?) {
+        val email = saved.get<String>(SIGNING_IN) ?: return // kept there: Android may close the app behind Google's screen
+        finishSignIn(email) { access.read(result) }
+    }
+
+    /** Select [email] once Google gives access; [ask] says what Google answered. */
+    private fun finishSignIn(email: String, ask: suspend () -> Access) {
+        signingIn = true
         viewModelScope.launch {
             try {
-                val token = access.read(result).token
-                val create = createAfterSignIn
-                createAfterSignIn = false
-                message = null
-                loadCalendars(token, report = true)
-                if (create) create()
+                loading.join()
+                when (val answer = ask()) {
+                    is Access.AskUser -> {
+                        saved[SIGNING_IN] = email
+                        screenToOpen = GoogleScreen.Agree(answer.screen)
+                    }
+                    is Access.Granted -> {
+                        val create = createAfterSignIn
+                        createAfterSignIn = false
+                        message = null
+                        connecting?.cancel()
+                        if (email != account) remember(email)
+                        loadCalendars(email, answer.token, report = true)
+                        signingIn = false
+                        if (create) create(senderConfirmed = true) // asked before, or this is the first account
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 signInFailed(e)
+            } finally {
+                signingIn = false
+            }
+        }
+    }
+
+    /** Add [email] to the accounts, and select it. */
+    private suspend fun remember(email: String) = saving.withLock { use(core.addAccount(email)) }
+
+    /** Use another account. What is known about the drafts came from the calendars of the one before. */
+    fun select(email: String) {
+        if (busy || email == account || email !in prefs.accounts) return
+        message = null
+        use(prefs.with(email))
+        viewModelScope.launch { guarded { saving.withLock { core.selectAccount(email) } } }
+        connect()
+    }
+
+    private fun use(next: Prefs) {
+        conflictCheck?.cancel()
+        similarSearch?.cancel()
+        prefs = next
+        google = Google.UNKNOWN
+        calendars = emptyList()
+        conflicts = Conflicts()
+        conflictsCheckedFor = null
+        similarSearchedFor = null
+        showSimilar(emptyMap(), keepChoice = false)
+    }
+
+    /** The accounts as they are in the file now; the selected one stays, if it is still there. */
+    private fun adopt(next: Prefs) {
+        if (next.accounts.isEmpty() && prefs.accounts.isEmpty()) return
+        if (prefs.account in next.accounts) {
+            prefs = prefs.copy(accounts = next.accounts, calendarIds = next.calendarIds + (prefs.account to prefs.calendarId))
+        } else {
+            use(next)
+            connect()
+        }
+    }
+
+    fun refreshAccounts() {
+        viewModelScope.launch {
+            loading.join()
+            guarded { saving.withLock { core.loadPrefs().let { if (!busy) adopt(it) } } }
+        }
+    }
+
+    fun signOut(email: String) {
+        if (busy) return
+        signingIn = true
+        message = null
+        viewModelScope.launch {
+            try {
+                val revoked = try {
+                    access.revoke(email)
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) { // offline, or the account is no longer on the phone: it must not stay here forever
+                    Log.w(TAG, "Revoking access failed: ${e.javaClass.simpleName}")
+                    false
+                }
+                val removed = guarded { saving.withLock { adopt(core.removeAccount(email)) } }
+                if (removed && !revoked) message = Message(R.string.sign_out_incomplete)
+            } finally {
+                signingIn = false
+            }
+        }
+    }
+
+    fun chooseCalendar(id: String) {
+        val email = account ?: return
+        prefs = prefs.copy(calendarId = id, calendarIds = prefs.calendarIds + (email to id))
+        viewModelScope.launch { guarded { saving.withLock { core.chooseCalendar(email, id) } } }
+    }
+
+    /** Get the list of calendars of the selected account, if Google gives access without asking. */
+    private fun connect() {
+        connecting?.cancel()
+        connecting = viewModelScope.launch {
+            loading.join()
+            val email = account
+            if (email == null && prefs.accountsKnown) {
+                google = Google.SIGNED_OUT
+                return@launch
+            }
+            try {
+                when (val result = access.request(email)) {
+                    is Access.Granted -> loadCalendars(email, result.token, report = false)
+                    is Access.AskUser -> google = Google.SIGNED_OUT
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Connecting failed: ${e.javaClass.simpleName}")
+                google = Google.SIGNED_OUT
             }
         }
     }
@@ -264,20 +390,25 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         }
     }
 
-    private suspend fun loadCalendars(firstToken: String, report: Boolean) {
+    /** [email] is null for a sign-in of a version before there were several: the primary calendar tells the address. */
+    private suspend fun loadCalendars(email: String?, firstToken: String, report: Boolean) {
         google = Google.SIGNED_IN
         guarded {
             var token = firstToken
             var list = core.listCalendars(token)
             if (list.needsSignIn) { // the token had expired; Play services gives us a new one
                 access.discard(token)
-                token = (access.request() as? Access.Granted)?.token ?: run {
+                token = (access.request(email) as? Access.Granted)?.token ?: run {
                     google = Google.SIGNED_OUT
                     return@guarded
                 }
                 list = core.listCalendars(token)
             }
             if (list.error.isEmpty()) {
+                if (email == null) {
+                    remember(list.calendars.firstOrNull { it.primary }?.id ?: return@guarded)
+                    google = Google.SIGNED_IN
+                }
                 calendars = list.calendars
                 lookInCalendars()
                 if (prefs.calendarId != "primary" && calendars.none { it.id == prefs.calendarId }) chooseCalendar("primary")
@@ -309,7 +440,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
                 return@launch
             }
             try {
-                val token = (access.request() as? Access.Granted)?.token ?: return@launch // never opens a screen
+                val token = (access.request(account ?: return@launch) as? Access.Granted)?.token ?: return@launch // no screen
                 val found = core.similar(token, drafts, prefs)
                 if (found.needsSignIn) access.discard(token) // a new token next time
                 if (found.needsSignIn || found.error.isNotEmpty()) return@launch
@@ -360,7 +491,7 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
                 return@launch
             }
             try {
-                val token = (access.request() as? Access.Granted)?.token ?: return@launch // never opens a screen
+                val token = (access.request(account ?: return@launch) as? Access.Granted)?.token ?: return@launch // no screen
                 val found = core.conflicts(token, drafts, prefs)
                 if (found.needsSignIn) access.discard(token) // a new token next time
                 conflictsCheckedFor = wanted.takeIf { found.error.isEmpty() && !found.needsSignIn }
@@ -377,19 +508,32 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     // -- creating ------------------------------------------------------------------------------------
 
     /** Create what is ticked and not created yet. Signs in first if necessary and then goes on by itself. */
-    fun create() {
+    fun create(senderConfirmed: Boolean = false) {
+        confirmSender = false
         if (!canCreate) return
+        if (!senderConfirmed && prefs.accounts.size > 1 && invited.isNotEmpty()) { // the guests see the address
+            confirmSender = true
+            return
+        }
         creating = true
         message = null
         viewModelScope.launch {
             try {
+                if (account == null) connecting?.join() // the sign-in of an earlier version is just being looked up
+                val email = account
+                if (email == null) {
+                    createAfterSignIn = true
+                    screenToOpen = GoogleScreen.ChooseAccount(access.chooser())
+                    return@launch
+                }
                 for (round in 1..2) { // the second round is for a token that had expired
-                    val token = when (val result = access.request()) {
+                    val token = when (val result = access.request(email)) {
                         is Access.Granted -> result.token
                         is Access.AskUser -> {
                             google = Google.SIGNED_OUT
                             createAfterSignIn = true
-                            screenToOpen = result.screen
+                            saved[SIGNING_IN] = email
+                            screenToOpen = GoogleScreen.Agree(result.screen)
                             return@launch
                         }
                     }
@@ -424,6 +568,10 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
         }
     }
 
+    fun doNotSend() {
+        confirmSender = false
+    }
+
     /** Run [block]; an unexpected error is logged and shown instead of closing the app. */
     private suspend fun guarded(block: suspend () -> Unit): Boolean = try {
         block()
@@ -439,6 +587,8 @@ class EventsViewModel(app: Application, private val saved: SavedStateHandle) : A
     private companion object {
         const val TAG = "FloatingCalendar"
         const val NONCE = "nonce"
+        const val SIGNING_IN = "signing_in"
+        val GUEST_SEPARATORS = Regex("[,;、\\s]+") // as in core/services/contact_parser.py
         const val CONFLICT_DELAY_MS = 700L
     }
 }

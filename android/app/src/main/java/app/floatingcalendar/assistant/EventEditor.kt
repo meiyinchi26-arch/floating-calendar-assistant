@@ -3,6 +3,7 @@ package app.floatingcalendar.assistant
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,12 +58,27 @@ private val SHORT_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d（EEE）", Loca
 @Composable
 fun EventEditor(model: EventsViewModel, modifier: Modifier = Modifier) {
     val signIn = rememberLauncherForActivityResult(StartIntentSenderForResult()) { model.onScreenResult(it.data) }
+    val choose = rememberLauncherForActivityResult(StartActivityForResult()) { model.onAccountChosen(it.data) }
     val screen = model.screenToOpen
     LaunchedEffect(screen) {
         if (screen != null) {
             model.onScreenOpened()
-            signIn.launch(IntentSenderRequest.Builder(screen.intentSender).build())
+            when (screen) {
+                is GoogleScreen.ChooseAccount -> choose.launch(screen.intent)
+                is GoogleScreen.Agree -> signIn.launch(IntentSenderRequest.Builder(screen.screen.intentSender).build())
+            }
         }
+    }
+    if (model.confirmSender) {
+        AlertDialog(
+            onDismissRequest = model::doNotSend,
+            title = { Text(stringResource(R.string.send_as_title)) },
+            text = { Text(stringResource(R.string.send_as, model.account.orEmpty(), model.invited.joinToString("\n"))) },
+            confirmButton = {
+                TextButton(onClick = { model.create(senderConfirmed = true) }) { Text(stringResource(R.string.send)) }
+            },
+            dismissButton = { TextButton(onClick = model::doNotSend) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (model.phase) {
@@ -94,6 +110,7 @@ private fun Events(model: EventsViewModel) {
         Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
     }
     if (model.items.all { it.done }) return
+    AccountChoice(model)
     CalendarChoice(model)
     val unchecked = model.conflicts.unchecked
     when {
@@ -102,7 +119,7 @@ private fun Events(model: EventsViewModel) {
     }
     val count = model.remaining.size
     val moving = model.remaining.any { it.move != null }
-    Button(onClick = model::create, Modifier.fillMaxWidth(), enabled = model.canCreate) {
+    Button(onClick = { model.create() }, Modifier.fillMaxWidth(), enabled = model.canCreate) {
         Text(
             when {
                 model.creating && model.progress.second > 1 ->
@@ -119,11 +136,22 @@ private fun Events(model: EventsViewModel) {
     if (model.remaining.any { it.check?.valid == false }) Note(stringResource(R.string.not_ready))
 }
 
+/** The account the events go to; the last line of the list signs in to another one. */
+@Composable
+private fun AccountChoice(model: EventsViewModel) {
+    val account = model.account ?: return
+    val remark = if (model.google == Google.SIGNED_OUT) stringResource(R.string.not_connected) else null
+    Choice<String?>(
+        R.string.account, account, model.prefs.accounts + null, !model.busy, remark, wrap = true,
+        text = { it ?: stringResource(R.string.add_account) },
+    ) { if (it == null) model.addAccount() else model.select(it) }
+}
+
 @Composable
 private fun CalendarChoice(model: EventsViewModel) {
     if (model.calendars.isEmpty()) return
-    val chosen = model.calendars.firstOrNull { it.id == model.prefs.calendarId } ?: model.calendars.first { it.primary }
-    Choice(R.string.calendar, chosen, model.calendars, !model.creating, text = { it.name }) {
+    val chosen = model.calendars.firstOrNull { it.id == model.prefs.calendarId } ?: model.calendars.firstOrNull { it.primary } ?: return
+    Choice(R.string.calendar, chosen, model.calendars, !model.busy, text = { it.name }) {
         model.chooseCalendar(if (it.primary) "primary" else it.id)
     }
 }

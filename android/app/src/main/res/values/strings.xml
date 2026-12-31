@@ -67,6 +67,14 @@
     <string name="added_events">已加入 %1$d 個活動</string>
     <string name="open_in_google">在 Google 日曆開啟</string>
 
+    <string name="account">Google 帳戶</string>
+    <string name="add_account">加入另一個帳戶…</string>
+    <string name="not_connected">尚未連線，按「建立」時會重新連線</string>
+    <string name="account_not_connected">尚未連線：%1$s</string>
+    <string name="send_as_title">確認寄件帳戶</string>
+    <string name="send_as">來賓會收到由 %1$s 寄出的邀請：\n%2$s</string>
+    <string name="send">寄送並建立</string>
+    <string name="sign_out_incomplete">已從 App 移除帳戶，但沒有成功通知 Google 收回權限。可以到 myaccount.google.com/permissions 移除。</string>
     <string name="sign_in">登入 Google</string>
     <string name="sign_out">登出</string>
     <string name="signed_in_as">已登入：%1$s</string>

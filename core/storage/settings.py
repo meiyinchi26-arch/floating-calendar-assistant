@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import TypeVar
 
@@ -23,6 +23,9 @@ class Settings:
     suggest_guests_from_calendar: bool = True   # read guests of recent events to improve suggestions
     check_conflicts: bool = True   # point out events in the user's calendars that overlap the new ones
     find_similar: bool = True      # point out events with a similar name, to move them instead of adding a second one
+    accounts: list[str] | None = None   # addresses only; None: not signed in since there can be several (core/storage/accounts.py)
+    account: str = ""              # the one used last
+    calendar_ids: dict[str, str] = field(default_factory=dict)   # the last calendar of each account
 
     @classmethod
     def load(cls: type[S], path: Path) -> S:

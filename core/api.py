@@ -27,6 +27,7 @@ from core.services.date_parser import now_in_timezone
 from core.services.event_validator import ValidationResult, apply_defaults, validate
 from core.services.google_rest import RestClient
 from core.services.timeline_parser import parse_events
+from core.storage.accounts import AccountList
 from core.storage.settings import Settings, validate_settings
 
 _settings_lock = threading.Lock()
@@ -176,12 +177,15 @@ def create_events(token: str, drafts_json: str, calendar_id: str, nonce: str,
 
 
 def load_settings(settings_path: str) -> str:
-    """The fields of ``Settings``, plus ``timezones``: the ones to offer."""
+    """The fields of ``Settings``, plus ``timezones``: the ones to offer, and ``accounts_known``: false if the user may
+    have signed in with a version that did not write down the account."""
     settings = Settings.load(Path(settings_path))
+    known = settings.accounts is not None
+    AccountList(settings).write_to(settings)
     zones = list(config.COMMON_TIMEZONES)
     if settings.timezone not in zones:
         zones.insert(0, settings.timezone)
-    return _dumps({**asdict(settings), "timezones": zones})
+    return _dumps({**asdict(settings), "timezones": zones, "accounts_known": known})
 
 
 def save_settings(settings_path: str, changes_json: str) -> None:
@@ -198,3 +202,35 @@ def save_settings(settings_path: str, changes_json: str) -> None:
             raise ValueError(" ".join(errors.values()))
         settings.default_color_id = normalize_color(settings.default_color_id)
         settings.save(Path(settings_path))
+
+
+def _change_accounts(settings_path: str, change: Callable[[AccountList], None]) -> str:
+    with _settings_lock:
+        settings = Settings.load(Path(settings_path))
+        accounts = AccountList(settings)
+        change(accounts)
+        accounts.write_to(settings)
+        settings.save(Path(settings_path))
+    return load_settings(settings_path)
+
+
+def add_account(settings_path: str, email: str) -> str:
+    """Remember the account and select it. Like the next three, returns the same as ``load_settings``."""
+    return _change_accounts(settings_path, lambda accounts: accounts.add(email))
+
+
+def select_account(settings_path: str, email: str) -> str:
+    return _change_accounts(settings_path, lambda accounts: accounts.select(email))
+
+
+def remove_account(settings_path: str, email: str) -> str:
+    return _change_accounts(settings_path, lambda accounts: accounts.remove(email))
+
+
+def choose_calendar(settings_path: str, email: str, calendar_id: str) -> str:
+    """The calendar to use for this account, which becomes the one used last."""
+    def change(accounts: AccountList) -> None:
+        if email in accounts.emails:                           # else: signed out on another screen of the app
+            accounts.select(email)
+            accounts.choose_calendar(calendar_id)
+    return _change_accounts(settings_path, change)

@@ -16,9 +16,9 @@ The Android app does the same on your phone with text you select, share or paste
   - `calendar.events` - to create the events you confirm, to read the events around them, and to move an existing event
     when you choose that;
   - `calendar.calendarlist.readonly` - to list your calendars so you can choose where an event is added.
-- **Several accounts** (Windows): you can sign in with more than one Google account; each one is asked for the same two
+- **Several accounts**: you can sign in with more than one Google account; each one is asked for the same two
   permissions. The app shows the address of each account, which it takes from the list of its calendars, and reads and changes
-  only the calendars of the account that is selected. It never copies anything from one account to another.
+  only the calendars of the account that is selected (on Windows, "Account"; on Android, "Google 帳戶"). It never copies anything from one account to another.
 - **What it reads in your calendars**: titles, times, number of guests, and whether you organize or take part in an event, to
   point out events at the same time and events with a similar name; each can be switched off in the settings;
   and the guests of recent events, to suggest addresses (Windows; can be switched off in Settings). What is read is used on
@@ -36,12 +36,14 @@ lists, a log file, and one Google sign-in token per account (in the Windows cred
 - It receives only the text you send to it: with "加入行事曆" in the text selection menu, with Share, or with the Paste button.
   The text is parsed on the phone and is not uploaded; only events you confirm are sent to Google.
 - It uses the same two Google permissions. Sign-in and tokens are handled by Google Play services on the phone.
+- You choose an account on Android's own screen. The app learns the address of the account you choose, not which other accounts
+  are on the phone.
 - It reads your events to point out those at the same time and those with a similar name. As on Windows, it changes an existing
   event only if you choose to move it and press the button, and then only its time and (if one is filled in) its location.
   If that event has guests, you choose whether Google e-mails them about the change.
-- It stores only its settings: default length, reminder, color, time zone, the calendar you chose last, and whether to look for
+- It stores only its settings: default length, reminder, color, time zone, the addresses of your accounts, the calendar you chose last with each, and whether to look for
   events at the same time or with a similar name. It does not keep guest addresses.
-- You can sign out on the app's main screen; uninstalling the app removes its data.
+- You can sign out of each account on the app's main screen; uninstalling the app removes its data.
 
 ## Sharing
 Data is sent only to Google (to create or move the event you confirmed). It is not sold, shared with third parties, or used for

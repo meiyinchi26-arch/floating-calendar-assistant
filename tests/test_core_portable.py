@@ -52,4 +52,4 @@ def test_settings_file_of_earlier_versions_still_loads(tmp_path):
     assert {k: getattr(settings, k) for k in old} == old
     settings.save(path)
     assert json.loads(path.read_text(encoding="utf-8")) == {
-        **old, "check_conflicts": True, "find_similar": True, "accounts": [], "account": "", "calendar_ids": {}}   # new settings get defaults
+        **old, "check_conflicts": True, "find_similar": True, "accounts": None, "account": "", "calendar_ids": {}}   # new settings get defaults

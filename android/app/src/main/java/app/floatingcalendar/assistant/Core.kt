@@ -26,14 +26,20 @@ data class Prefs(
     val timezones: List<String> = listOf(timezone),
     val checkConflicts: Boolean = true,
     val findSimilar: Boolean = true,
+    val accounts: List<String> = emptyList(),
+    val account: String = "", // the selected one; "" if there is none
+    val calendarIds: Map<String, String> = emptyMap(), // the last calendar of each account
+    val accountsKnown: Boolean = true, // false: maybe signed in with a version that did not write down the account
 ) {
-    /** Only what differs from [old], so that two open screens do not undo each other's changes. */
+    /** With another of the [accounts], and the calendar used last there. */
+    fun with(email: String) = copy(account = email, calendarId = calendarIds[email] ?: "primary")
+
+    /** Only what differs from [old] (the accounts are saved separately), so that two open screens do not undo each other's changes. */
     fun changesFrom(old: Prefs): JSONObject = JSONObject().apply {
         if (timezone != old.timezone) put("timezone", timezone)
         if (duration != old.duration) put("default_duration_minutes", duration)
         if (reminder != old.reminder) put("reminder_minutes", reminder)
         if (colorId != old.colorId) put("default_color_id", colorId)
-        if (calendarId != old.calendarId) put("calendar_id", calendarId)
         if (checkConflicts != old.checkConflicts) put("check_conflicts", checkConflicts)
         if (findSimilar != old.findSimilar) put("find_similar", findSimilar)
     }
@@ -307,12 +313,26 @@ class Core(context: Context) {
         ) { json -> JSONArray(json.toString()).objects().map(::toResult) }
     }
 
-    suspend fun loadPrefs(): Prefs = call(Dispatchers.IO, "load_settings", settings) { json ->
+    suspend fun loadPrefs(): Prefs = call(Dispatchers.IO, "load_settings", settings, read = ::toPrefs)
+
+    suspend fun addAccount(email: String): Prefs = call(Dispatchers.IO, "add_account", settings, email, read = ::toPrefs)
+
+    suspend fun selectAccount(email: String): Prefs = call(Dispatchers.IO, "select_account", settings, email, read = ::toPrefs)
+
+    suspend fun removeAccount(email: String): Prefs = call(Dispatchers.IO, "remove_account", settings, email, read = ::toPrefs)
+
+    suspend fun chooseCalendar(email: String, id: String): Prefs =
+        call(Dispatchers.IO, "choose_calendar", settings, email, id, read = ::toPrefs)
+
+    private fun toPrefs(json: PyObject?): Prefs {
         val o = JSONObject(json.toString())
-        Prefs(
+        val calendarIds = o.getJSONObject("calendar_ids")
+        return Prefs(
             o.getString("timezone"), o.getInt("default_duration_minutes"), o.getInt("reminder_minutes"),
             o.getString("default_color_id"), o.getString("calendar_id"), o.strings("timezones"),
             o.getBoolean("check_conflicts"), o.getBoolean("find_similar"),
+            o.strings("accounts"), o.getString("account"),
+            calendarIds.keys().asSequence().associateWith { calendarIds.getString(it) }, o.getBoolean("accounts_known"),
         )
     }
 

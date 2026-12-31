@@ -45,6 +45,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        model.refreshAccounts() // the sheet over another app may have changed them
+    }
+
     private fun clipboardText(): String {
         val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return ""
         return if (clip.itemCount > 0) clip.getItemAt(0).coerceToText(this).toString() else ""
@@ -82,7 +87,7 @@ private fun PasteScreen(model: EventsViewModel, clipboardText: () -> String) {
             }
         }
         EventEditor(model)
-        Account(model)
+        Accounts(model)
         var settings by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { settings = !settings }) {
             Text(stringResource(if (settings) R.string.hide_settings else R.string.settings))
@@ -91,15 +96,23 @@ private fun PasteScreen(model: EventsViewModel, clipboardText: () -> String) {
     }
 }
 
+/** Every account that is signed in, each with its own way out. */
 @Composable
-private fun Account(model: EventsViewModel) {
-    val email = model.account
-    if (email != null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.signed_in_as, email), Modifier.weight(1f))
-            TextButton(onClick = model::signOut, enabled = !model.creating) { Text(stringResource(R.string.sign_out)) }
+private fun Accounts(model: EventsViewModel) {
+    val disconnected = model.google == Google.SIGNED_OUT
+    Column {
+        model.prefs.accounts.forEach { email ->
+            val text = if (disconnected && email == model.account) R.string.account_not_connected else R.string.signed_in_as
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(text, email), Modifier.weight(1f))
+                TextButton(onClick = { model.signOut(email) }, enabled = !model.busy) { Text(stringResource(R.string.sign_out)) }
+            }
         }
-    } else if (model.google != Google.UNKNOWN) {
-        OutlinedButton(onClick = model::signIn, enabled = !model.creating) { Text(stringResource(R.string.sign_in)) }
+        if (disconnected || (model.account == null && model.google != Google.UNKNOWN)) {
+            OutlinedButton(onClick = model::signIn, enabled = !model.busy) { Text(stringResource(R.string.sign_in)) }
+        }
+        if (model.account != null) {
+            TextButton(onClick = model::addAccount, enabled = !model.busy) { Text(stringResource(R.string.add_account)) }
+        }
     }
 }

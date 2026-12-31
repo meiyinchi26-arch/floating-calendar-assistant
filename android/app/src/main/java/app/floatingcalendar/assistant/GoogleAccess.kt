@@ -1,6 +1,7 @@
 package app.floatingcalendar.assistant
 
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -18,14 +19,23 @@ import kotlin.coroutines.resumeWithException
 sealed interface Access {
     data class Granted(val token: String) : Access
 
-    /** The user has to choose an account and agree first: show [screen], pass its result to [GoogleAccess.read]. */
+    /** The user has to agree first: show [screen], pass its result to [GoogleAccess.read]. */
     data class AskUser(val screen: PendingIntent) : Access
 }
 
 /** Permission to use the user's Google Calendar. Replaceable, so tests do not need a Google account. */
 interface GoogleAccess {
-    /** Never shows anything. Throws if Google Play services cannot answer. */
-    suspend fun request(): Access
+    /** Android's own screen to choose or add a Google account. Its result goes to [chosen]. */
+    fun chooser(): Intent
+
+    /** The address of the account the user chose, or null. */
+    fun chosen(result: Intent?): String?
+
+    /**
+     * Access for the account [email]; null: for the one Google Play services remembers from a version that had only one.
+     * Never shows anything. Throws if Google Play services cannot answer.
+     */
+    suspend fun request(email: String?): Access
 
     /** The result of the [Access.AskUser] screen. Throws if the user did not agree to everything. */
     fun read(result: Intent?): Access.Granted
@@ -54,8 +64,16 @@ private class PlayServicesAccess(context: Context) : GoogleAccess {
     private val scopes = listOf("calendar.events", "calendar.calendarlist.readonly")
         .map { Scope("https://www.googleapis.com/auth/$it") }
 
-    override suspend fun request(): Access {
-        val result = client.authorize(AuthorizationRequest.builder().setRequestedScopes(scopes).build()).await()
+    // Needs no permission: the app learns only the account that is chosen, not which others are on the phone.
+    override fun chooser(): Intent =
+        AccountManager.newChooseAccountIntent(null, null, arrayOf(GOOGLE), null, null, null, null)
+
+    override fun chosen(result: Intent?): String? = result?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+
+    override suspend fun request(email: String?): Access {
+        val request = AuthorizationRequest.builder().setRequestedScopes(scopes)
+        if (email != null) request.setAccount(Account(email, GOOGLE))
+        val result = client.authorize(request.build()).await()
         val screen = result.pendingIntent
         return if (result.hasResolution() && screen != null) Access.AskUser(screen) else granted(result)
     }
@@ -73,8 +91,12 @@ private class PlayServicesAccess(context: Context) : GoogleAccess {
     }
 
     override suspend fun revoke(email: String) {
-        val request = RevokeAccessRequest.builder().setAccount(Account(email, "com.google")).setScopes(scopes).build()
+        val request = RevokeAccessRequest.builder().setAccount(Account(email, GOOGLE)).setScopes(scopes).build()
         client.revokeAccess(request).await()
+    }
+
+    private companion object {
+        const val GOOGLE = "com.google"
     }
 }
 

@@ -104,6 +104,7 @@ fun <T> Choice(
     options: List<T>,
     enabled: Boolean,
     remark: String? = null,
+    wrap: Boolean = false, // show all of a long text
     text: @Composable (T) -> String,
     leading: (@Composable (T) -> Unit)? = null,
     onPick: (T) -> Unit,
@@ -115,7 +116,7 @@ fun <T> Choice(
             Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
             enabled = enabled,
             readOnly = true,
-            singleLine = true,
+            singleLine = !wrap,
             label = { Text(stringResource(label)) },
             leadingIcon = leading?.let { { it(value) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },

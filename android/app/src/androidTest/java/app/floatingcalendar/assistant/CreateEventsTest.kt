@@ -46,10 +46,18 @@ class CreateEventsTest {
         var token = "good-token"
         var signedIn = true
         var revoked = ""
+        var toChoose = "me@example.com"
+        private val googleScreen
+            get() = Intent().setClassName(instrumentation.context, "app.floatingcalendar.assistant.test.ConsentActivity")
 
-        override suspend fun request(): Access = if (signedIn) Access.Granted(token) else {
-            val consent = Intent().setClassName(instrumentation.context, "app.floatingcalendar.assistant.test.ConsentActivity")
-            Access.AskUser(PendingIntent.getActivity(app, 0, consent, PendingIntent.FLAG_IMMUTABLE))
+        override fun chooser() = googleScreen
+
+        override fun chosen(result: Intent?) = toChoose.takeIf { result?.getBooleanExtra("agreed", false) == true }
+
+        override suspend fun request(email: String?): Access = when {
+            email == "amy@example.com" -> Access.Granted("amy-token")
+            signedIn -> Access.Granted(token)
+            else -> Access.AskUser(PendingIntent.getActivity(app, 0, googleScreen, PendingIntent.FLAG_IMMUTABLE))
         }
 
         override fun read(result: Intent?): Access.Granted {
@@ -77,6 +85,7 @@ class CreateEventsTest {
         val source = instrumentation.context.assets.open("fake_google.py").bufferedReader().readText()
         python.builtins.callAttr("exec", source, scope)
         server = scope.callAttr("get", "FakeGoogle").call()
+        server["others"]!!.callAttr("__setitem__", "amy-token", "amy@example.com")
         rest = python.getModule("core.services.google_rest")
         realUrl = rest["BASE_URL"]!!
         rest["BASE_URL"] = server["url"]
@@ -303,6 +312,52 @@ class CreateEventsTest {
             screen.onNodeWithText("台北101").performTextReplacement("")
             screen.waitForIdle()
             assertEquals(0, screen.onAllNodesWithText("地圖").fetchSemanticsNodes().size)
+        }
+    }
+
+    /** Which account each event was created with, in order. */
+    private fun creators() = Python.getInstance().builtins.callAttr("list", server["creators"]!!.callAttr("values"))
+        .asList().map { it.toString() }
+
+    @Test
+    fun switchesBetweenAccounts() {
+        access.toChoose = "amy@example.com"
+        capture("2099-11-20 下午三點開會").use {
+            waitFor("me@example.com")
+            pick("要加入的行事曆", "Work")
+            pick("Google 帳戶", "加入另一個帳戶…")
+            waitFor("amy@example.com")
+            screen.waitUntil(5_000) { runCatching { screen.onNodeWithText("建立").assertIsEnabled() }.isSuccess }
+            click("建立")
+            waitFor("已加入 1 個活動")
+            assertEquals(listOf("amy-token"), creators())
+        }
+        capture("2099-11-21 下午三點開會").use {
+            waitFor("amy@example.com")                                // the account used last
+            pick("Google 帳戶", "me@example.com")
+            waitFor("Work")                                           // the calendar used last with this account
+            screen.waitUntil(5_000) { runCatching { screen.onNodeWithText("建立").assertIsEnabled() }.isSuccess }
+            click("建立")
+            waitFor("已加入 1 個活動")
+            assertEquals(listOf("amy-token", "good-token"), creators())
+        }
+    }
+
+    @Test
+    fun asksWhichAccountInvitesTheGuests() {
+        access.toChoose = "amy@example.com"
+        capture("2099-11-20 下午三點開會 bob@example.com").use {
+            waitFor("me@example.com")
+            pick("Google 帳戶", "加入另一個帳戶…")
+            waitFor("amy@example.com")
+            click("我已確認標示「請確認」的欄位")
+            screen.waitUntil(5_000) { runCatching { screen.onNodeWithText("建立").assertIsEnabled() }.isSuccess }
+            click("建立")
+            waitFor("來賓會收到由 amy@example.com 寄出的邀請", substring = true)
+            assertTrue(titles().isEmpty())
+            screen.onNodeWithText("寄送並建立").performClick()
+            waitFor("已加入 1 個活動")
+            assertEquals(listOf("amy-token"), creators())
         }
     }
 
