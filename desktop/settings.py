@@ -1,7 +1,7 @@
 """Windows settings: the shared preferences plus the hotkey (%APPDATA%/FloatingCalendarAssistant/settings.json)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import config
@@ -15,6 +15,9 @@ def settings_path() -> Path:
 @dataclass
 class Settings(shared.Settings):
     hotkey: str = config.DEFAULT_HOTKEY
+    accounts: list[str] = field(default_factory=list)           # addresses only; see auth/accounts.py
+    account: str = ""                                          # the one used last
+    calendar_ids: dict[str, str] = field(default_factory=dict)   # the last calendar of each account
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Settings":

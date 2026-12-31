@@ -19,9 +19,10 @@ def build_controller_class():
     from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QDesktopServices
-    from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+    from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-    from auth.google_auth import AuthError, GoogleAuth
+    from auth.accounts import Accounts
+    from auth.google_auth import AuthError
 
     from desktop.clipboard import (
         CaptureResult, CaptureStatus, SelectionCapturer, Win32ClipboardBackend, Win32KeySender,
@@ -36,7 +37,6 @@ def build_controller_class():
     )
     from core.services.date_parser import DateParserError, now_in_timezone
     from core.services.event_validator import apply_defaults, validate
-    from core.storage.guest_book import GuestBook
     from desktop.autostart import AUTOSTART_FLAG, Autostart
     from desktop.settings import Settings
     from ui.floating_widget import AppState, FloatingWidget
@@ -48,11 +48,12 @@ def build_controller_class():
 
         _capture_done = Signal(object)
         _parse_done = Signal(int, object, str)
-        _google_ready = Signal(bool, object, str)   # signed_in, calendars|None, error
-        _signin_done = Signal(str)                    # error ('' = success)
+        _google_ready = Signal(int, bool, object, str)   # account switch number, signed_in, calendars|None, error
+        _signin_done = Signal(str, str)               # error ('' = success), the account
+        _old_signin_named = Signal(int, str)          # the account of a sign-in from before there were several
         _create_progress = Signal(object)             # one BatchResult as soon as it is known
         _create_finished = Signal(object)             # list of BatchResult when the run is over
-        _guests_harvested = Signal(object)            # [(email, name, count)] from recent events
+        _guests_harvested = Signal(object, object)    # guest book, [(email, name, count)] from recent events
         _conflicts_found = Signal(int, object)        # check id, conflicts.Report (None = could not check)
 
         _similar_found = Signal(int, object)          # search id, {key: [similar.Match]} (None = could not search)
@@ -66,9 +67,11 @@ def build_controller_class():
             self._signed_in = False
             self._calendars: list = []
             self._google_busy = False
+            self._signing_in = False
+            self._account_no = 0               # changes with the account, to drop late answers for the previous one
             self._creating = False
             self._create_after_signin = False
-            self._harvested = False            # recent-event guests are read once per run
+            self._harvested: set[str] = set()  # accounts whose recent events were read for guests: once per run
             self._creating_events: dict[int, object] = {}
             self._moved_from: dict[int, object] = {}   # event key -> old day and time named in the text
             self._create_total = 0
@@ -86,20 +89,20 @@ def build_controller_class():
             self.autostart = Autostart()
             icon = make_app_icon()
             app.setWindowIcon(icon)            # the settings window and message boxes
-            self.guest_book = GuestBook(config.app_data_dir() / "guest_book.json")
-            self.google = GoogleAuth()
-            self.calendar = CalendarService(self._make_google_client)
-            # The conflict check and the search for similar events get clients of their own: the one of self.calendar may be busy in another thread.
-            self.conflict_service = lambda: CalendarService(self._make_google_client)
+            self.accounts = Accounts(settings)
+            self._bind_account()
 
             self.widget = FloatingWidget(icon)
             self.widget.set_default_duration(settings.default_duration_minutes)
-            self.widget.set_guest_provider(self.guest_book.suggest)
+            self.widget.set_guest_provider(lambda *a, **k: self.guest_book.suggest(*a, **k))
             self.widget.dismissed.connect(self._on_dismissed)
             self.widget.edited.connect(self._revalidate)
             self.widget.confirm_requested.connect(self._on_confirm)
             self.widget.connect_requested.connect(self._on_connect)
             self.widget.calendar_changed.connect(self._on_calendar_changed)
+            self.widget.account_changed.connect(self._on_account_changed)
+            self.widget.add_account_requested.connect(self._on_add_account)
+            self.widget.set_accounts(self.accounts.emails, self.accounts.current)
             self.widget.open_link_requested.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
 
             self.windows = WindowManager()
@@ -108,6 +111,7 @@ def build_controller_class():
             self._parse_done.connect(self._on_parse_done, Qt.QueuedConnection)
             self._google_ready.connect(self._on_google_ready, Qt.QueuedConnection)
             self._signin_done.connect(self._on_signin_done, Qt.QueuedConnection)
+            self._old_signin_named.connect(self._on_old_signin_named, Qt.QueuedConnection)
             self._create_progress.connect(self._on_create_progress, Qt.QueuedConnection)
             self._create_finished.connect(self._on_create_finished, Qt.QueuedConnection)
             self._guests_harvested.connect(self._on_guests_harvested, Qt.QueuedConnection)
@@ -123,8 +127,9 @@ def build_controller_class():
             menu = QMenu()
             menu.addAction("Settings…", self._on_settings)
             menu.addSeparator()
-            menu.addAction("Sign in to Google…", self._on_connect)
-            menu.addAction("Sign out of Google", self._on_sign_out)
+            menu.addAction("Add Google account…", self._on_add_account)
+            self._sign_out_menu = menu.addMenu("Sign out of Google")
+            self._fill_sign_out_menu()
             menu.addAction("Clear guest suggestions", self._on_clear_guests)
             menu.addSeparator()
             menu.addAction("Quit", app.quit)
@@ -193,6 +198,7 @@ def build_controller_class():
                     except HotkeyError:
                         log.exception("Could not restore the previous hotkey")
             self._settings = new
+            self.accounts.write_to(new)       # the dialog may have been open while the account changed
             self.widget.set_default_duration(new.default_duration_minutes)
             self._conflicts_checked = None
             self._similar_id += 1
@@ -202,8 +208,6 @@ def build_controller_class():
             if not new.check_conflicts:
                 self.widget.set_conflicts({}, [])
             self.tray.setToolTip(f"{config.APP_NAME} ({new.hotkey})")
-            if not new.suggest_guests_from_calendar:
-                self._harvested = True        # do not read events again this run
             try:
                 new.save()
             except OSError as exc:
@@ -329,12 +333,12 @@ def build_controller_class():
                 return
             self._conflicts_checked = wanted
             self._conflict_id += 1
-            threading.Thread(target=self._conflict_worker, args=(self._conflict_id, items, self._settings.timezone,
-                                                                 minutes), daemon=True).start()
+            threading.Thread(target=self._conflict_worker, args=(self._conflict_id, self.conflict_service, items,
+                                                                 self._settings.timezone, minutes), daemon=True).start()
 
-        def _conflict_worker(self, check_id: int, items, timezone: str, minutes: int) -> None:
+        def _conflict_worker(self, check_id: int, service, items, timezone: str, minutes: int) -> None:
             try:
-                report = conflicts.check(self.conflict_service(), items, timezone, minutes)
+                report = conflicts.check(service(), items, timezone, minutes)
             except Exception as exc:  # noqa: BLE001 - the check is a help; never stop the user because of it
                 log.info("Conflict check failed (%s)", type(exc).__name__)
                 report = None
@@ -367,12 +371,12 @@ def build_controller_class():
                 return
             self._similar_checked = wanted
             self._similar_id += 1
-            threading.Thread(target=self._similar_worker, args=(self._similar_id, items, self._settings.timezone),
-                             daemon=True).start()
+            threading.Thread(target=self._similar_worker, args=(self._similar_id, self.conflict_service, items,
+                                                                self._settings.timezone), daemon=True).start()
 
-        def _similar_worker(self, search_id: int, items, timezone: str) -> None:
+        def _similar_worker(self, search_id: int, service, items, timezone: str) -> None:
             try:
-                found = similar.find(self.conflict_service(), items, timezone)
+                found = similar.find(service(), items, timezone)
             except Exception as exc:  # noqa: BLE001 - a help only; never stop the user because of it
                 log.info("Search for similar events failed (%s)", type(exc).__name__)
                 found = None
@@ -392,19 +396,83 @@ def build_controller_class():
             self.windows.keep_on_screen(self.widget)
 
         # -- Google Calendar ------------------------------------------------------
-        def _make_google_client(self):
-            creds = self.google.get_credentials()
-            if creds is None:
-                raise CalendarAuthError("Please sign in to Google first.")
-            return build_google_service(creds)
+        def _bind_account(self) -> None:
+            """Give the current account its own sign-in, calendar client and guest book.
+
+            New objects each time: work that is still running keeps those of the account it was started for.
+            """
+            google = self.accounts.auth(self.accounts.current)
+
+            def client():
+                creds = google.get_credentials()
+                if creds is None:
+                    raise CalendarAuthError("Please sign in to Google first.")
+                return build_google_service(creds)
+
+            self._account_no += 1
+            self.google = google
+            self.calendar = CalendarService(client)
+            # The conflict check and the search for similar events get clients of their own: the one of self.calendar may be busy in another thread.
+            self.conflict_service = lambda: CalendarService(client)
+            self.guest_book = self.accounts.guest_book()
+
+        def _use_account(self) -> None:
+            """The current account changed: nothing that was read from the previous one may stay."""
+            self._bind_account()
+            self._google_busy = self._signed_in = False
+            self._calendars = []
+            self._conflict_id += 1
+            self._conflicts_checked = None
+            self._similar_id += 1
+            self._similar_checked = None
+            self._save_accounts()
+            self._fill_sign_out_menu()
+            self.widget.set_accounts(self.accounts.emails, self.accounts.current)
+            self.widget.set_calendars([], "primary")
+            self.widget.forget_calendar_matches()
+            self._show_google_status()
+
+        def _save_accounts(self) -> None:
+            self.accounts.write_to(self._settings)
+            try:
+                self._settings.save()
+            except OSError:
+                log.warning("Could not save the account or calendar choice")
+
+        def _fill_sign_out_menu(self) -> None:
+            self._sign_out_menu.clear()
+            for email in self.accounts.emails:
+                self._sign_out_menu.addAction(email.replace("&", "&&"), lambda e=email: self._on_sign_out(e))
+            self._sign_out_menu.setEnabled(bool(self.accounts.emails))
+
+        def _account_busy(self) -> bool:
+            """The account cannot change while events are sent or a sign-in is open in the browser."""
+            if self._creating or self._signing_in:
+                self._notify("Please wait until the events are sent." if self._creating
+                             else "Please finish the sign-in in your browser first.")
+                return True
+            return False
+
+        @Slot(str)
+        def _on_account_changed(self, email: str) -> None:
+            if email == self.accounts.current or self._account_busy():
+                return
+            self.accounts.select(email)
+            self._use_account()
+            self._refresh_google()
+            if self.widget.isVisible():
+                self._revalidate()
 
         def _google_label(self) -> tuple[str, str]:
             if self._google_busy:
                 return "busy", "Google Calendar: working…"
             if self._signed_in:
-                return "ok", "Google Calendar: connected"
+                # In full: the account box may cut off the domain, which tells a work account from a private one.
+                return "ok", "Google Calendar: connected" + (f" as {self.accounts.current}" if self.accounts.current else "")
             if not self.google.has_client_secret():
                 return "off", "Google Calendar: credentials.json missing (see docs/GOOGLE_SETUP.md)"
+            if self.accounts.current:
+                return "off", f"Please sign in again: {self.accounts.current}"
             return "off", "Google Calendar: not connected"
 
         def _show_google_status(self) -> None:
@@ -416,66 +484,96 @@ def build_controller_class():
                 return
             self._google_busy = True
             self._show_google_status()
-            threading.Thread(target=self._google_worker, daemon=True).start()
+            threading.Thread(target=self._google_worker, daemon=True,
+                             args=(self._account_no, self.accounts.current, self.google, self.calendar)).start()
 
-        def _google_worker(self) -> None:
+        def _google_worker(self, number: int, account: str, google, calendar) -> None:
             try:
-                if not self.google.is_signed_in():
-                    self._google_ready.emit(False, None, "")
+                if not google.is_signed_in():
+                    self._google_ready.emit(number, False, None, "")
                     return
-                self.calendar.reset()
-                self._google_ready.emit(True, self.calendar.list_calendars(), "")
+                calendar.reset()
+                if not account:
+                    self._old_signin_named.emit(number, self.accounts.name_old_sign_in(calendar.account_email()))
+                    return
+                self._google_ready.emit(number, True, calendar.list_calendars(), "")
             except CalendarAuthError:
-                self._google_ready.emit(False, None, "")
+                self._google_ready.emit(number, False, None, "")
             except (CalendarError, AuthError) as exc:
-                self._google_ready.emit(True, None, str(exc))
+                self._google_ready.emit(number, True, None, str(exc))
             except Exception:  # noqa: BLE001
                 log.exception("Unexpected Google error")
-                self._google_ready.emit(False, None, "Unexpected Google error. See app.log.")
+                self._google_ready.emit(number, False, None, "Unexpected Google error. See app.log.")
 
-        @Slot(bool, object, str)
-        def _on_google_ready(self, signed_in: bool, calendars, error: str) -> None:
+        @Slot(int, str)
+        def _on_old_signin_named(self, number: int, email: str) -> None:
+            """The sign-in of an earlier version goes on as the first account."""
+            current = number == self._account_no
+            selected = self.accounts.current
+            self.accounts.add(email)
+            if not current:                      # another account was added in the meantime: stay with that one
+                self.accounts.select(selected)
+                if not selected:                 # the sign-in in the browser is still open
+                    self._bind_account()
+                self._save_accounts()
+                self._fill_sign_out_menu()
+                self.widget.set_accounts(self.accounts.emails, self.accounts.current)
+                return
+            self._use_account()
+            self._refresh_google()
+
+        @Slot(int, bool, object, str)
+        def _on_google_ready(self, number: int, signed_in: bool, calendars, error: str) -> None:
+            if number != self._account_no:
+                return                           # about the account that was selected before
             self._google_busy = False
             self._signed_in = signed_in
             if calendars is not None:
                 self._calendars = calendars
-                self.widget.set_calendars(calendars, self._settings.calendar_id)
+                self.widget.set_calendars(calendars, self.accounts.calendar_id())
             self._show_google_status()
             if error and self.widget.isVisible():
                 self.widget.set_status_detail(AppState.ERROR, error)
             if signed_in and self.widget.isVisible():
                 self._conflict_timer.start()
-            if signed_in and calendars and not self._harvested and self._settings.suggest_guests_from_calendar:
-                self._harvested = True
-                threading.Thread(target=self._harvest_worker, daemon=True).start()
+            if (signed_in and calendars and self.accounts.current not in self._harvested
+                    and self._settings.suggest_guests_from_calendar):
+                self._harvested.add(self.accounts.current)
+                threading.Thread(target=self._harvest_worker, args=(self.calendar, self.guest_book), daemon=True).start()
 
-        def _harvest_worker(self) -> None:
+        def _harvest_worker(self, calendar, book) -> None:
             """Read guests of recent events once (read-only) to improve suggestions."""
             try:
-                self._guests_harvested.emit(self.calendar.recent_attendees("primary"))
+                self._guests_harvested.emit(book, calendar.recent_attendees("primary"))
             except Exception as exc:  # noqa: BLE001 - suggestions are optional; never bother the user
                 log.info("Guest suggestions from calendar unavailable (%s)", type(exc).__name__)
 
-        @Slot(object)
-        def _on_guests_harvested(self, people) -> None:
-            self.guest_book.merge_calendar(people)
+        @Slot(object, object)
+        def _on_guests_harvested(self, book, people) -> None:
+            book.merge_calendar(people)
 
         @Slot()
         def _on_clear_guests(self) -> None:
-            self.guest_book.clear()
+            self.accounts.clear_guests()
+            self.guest_book = self.accounts.guest_book()
             self._notify("Guest suggestions cleared.")
 
         @Slot(str)
         def _on_calendar_changed(self, calendar_id: str) -> None:
-            self._settings.calendar_id = calendar_id
-            try:
-                self._settings.save()
-            except OSError:
-                log.warning("Could not save the calendar choice")
+            self.accounts.choose_calendar(calendar_id)
+            self._save_accounts()
 
         @Slot()
         def _on_connect(self) -> None:
-            if self._google_busy:
+            """Sign in with the current account again, or with the first one."""
+            self._sign_in(self.accounts.current)
+
+        @Slot()
+        def _on_add_account(self) -> None:
+            self._sign_in("")
+
+        def _sign_in(self, account: str) -> None:
+            if self._account_busy():
                 return
             if not self.google.has_client_secret():
                 self._notify(f"Put credentials.json in {self.google.client_secret_path.parent} "
@@ -483,54 +581,66 @@ def build_controller_class():
                 if self.widget.isVisible():
                     self.widget.set_status_detail(AppState.ERROR, "Google credentials.json is missing; see docs/GOOGLE_SETUP.md")
                 return
-            self._google_busy = True
+            self._account_no += 1                # a check that is still running would end the "working" state
+            self._google_busy = self._signing_in = True
             self._show_google_status()
             if self.widget.isVisible():
                 self.widget.set_status_detail(AppState.READY, "complete the sign-in in your browser…")
-            threading.Thread(target=self._signin_worker, daemon=True).start()
+            threading.Thread(target=self._signin_worker, args=(account,), daemon=True).start()
 
-        def _signin_worker(self) -> None:
+        def _signin_worker(self, account: str) -> None:
+            def identify(creds) -> str:
+                return CalendarService(lambda: build_google_service(creds)).account_email()
             try:
-                self.google.sign_in()
-                self.calendar.reset()
-                self._signin_done.emit("")
-            except AuthError as exc:
-                self._signin_done.emit(str(exc))
+                self._signin_done.emit("", self.accounts.sign_in(identify, account))
+            except (AuthError, CalendarError) as exc:
+                self._signin_done.emit(str(exc), account)
             except Exception:  # noqa: BLE001
                 log.exception("Unexpected sign-in failure")
-                self._signin_done.emit("Unexpected sign-in error. See app.log.")
+                self._signin_done.emit("Unexpected sign-in error. See app.log.", account)
 
-        @Slot(str)
-        def _on_signin_done(self, error: str) -> None:
-            self._google_busy = False
+        @Slot(str, str)
+        def _on_signin_done(self, error: str, email: str) -> None:
+            self._google_busy = self._signing_in = False
             pending, self._create_after_signin = self._create_after_signin, False
-            if error:
-                self._signed_in = False
+            if error:                            # the current account is as it was
                 self._show_google_status()
                 self._notify(error, warn=True)
                 if self.widget.isVisible():
                     self.widget.show_create_error(error)
+                self._refresh_google()
                 return
+            # Events confirmed for one account are not sent with another one that was chosen in the browser.
+            pending = pending and self.accounts.current in ("", email)
+            self.accounts.add(email)
+            self._use_account()
             self._signed_in = True
-            self._calendars = []
             self._show_google_status()
-            self._notify("Signed in to Google.")
+            self._notify(f"Signed in to Google as {email}.")
             self._refresh_google()
             if pending and self.widget.isVisible():
                 self._start_create(self._revalidate())     # they may have been edited during the sign-in
             elif self.widget.isVisible():
                 self._revalidate()
 
-        @Slot()
-        def _on_sign_out(self) -> None:
-            def work() -> None:
-                self.google.sign_out()
-                self._google_ready.emit(False, [], "")
-            self._signed_in = False
-            self._calendars = []
-            self.widget.set_calendars([], "primary")
-            threading.Thread(target=work, daemon=True).start()
-            self._notify("Signed out of Google.")
+        def _on_sign_out(self, email: str) -> None:
+            if self._account_busy():
+                return
+            was_current = email == self.accounts.current
+            threading.Thread(target=self.accounts.auth(email).sign_out, daemon=True).start()
+            self.accounts.remove(email)
+            self._harvested.discard(email)
+            if was_current:
+                self._use_account()
+                if self.accounts.current:
+                    self._refresh_google()
+                if self.widget.isVisible():
+                    self._revalidate()
+            else:
+                self._save_accounts()
+                self._fill_sign_out_menu()
+                self.widget.set_accounts(self.accounts.emails, self.accounts.current)
+            self._notify(f"Signed out of {email}.")
 
         def _notify(self, message: str, warn: bool = False) -> None:
             self.tray.showMessage(config.APP_NAME, message,
@@ -556,17 +666,42 @@ def build_controller_class():
             if not checked or not all(r.is_valid for _, _, r in checked):
                 return
             items = [(key, event) for key, event, _ in checked]
+            updates = self.widget.updates()
+            if not self._confirm_sender(items, updates):
+                return
             self._creating = True
             self._creating_events = dict(items)
             self._create_total, self._create_done_count = len(items), 0
             self.widget.show_creating()
-            calendar_id = self.widget.calendar_id()
-            threading.Thread(target=self._create_worker, args=(items, calendar_id, self._nonce, self.widget.updates()),
+            # Right after a sign-in the list is not loaded yet: use the calendar chosen last with this account.
+            calendar_id = self.widget.calendar_id() if self._calendars else self.accounts.calendar_id()
+            threading.Thread(target=self._create_worker, args=(self.calendar, items, calendar_id, self._nonce, updates),
                              daemon=True).start()
 
-        def _create_worker(self, items, calendar_id: str, nonce: str, updates) -> None:
+        def _confirm_sender(self, items, updates) -> bool:
+            """With several accounts, ask before guests get an invitation: they see which address it comes from."""
+            guests = list(dict.fromkeys(guest for key, event in items if key not in updates and event.send_invitations
+                                        for guest in event.attendees))
+            if len(self.accounts.emails) < 2 or not guests:
+                return True
+            capture = self._request_id
+            shown = "\n".join(guests[:8]) + (f"\nand {len(guests) - 8} more" if len(guests) > 8 else "")
+            agreed = self._ask(f"Send the invitation{'s' if len(guests) > 1 else ''} as {self.accounts.current}?", shown)
+            # Another text may have been captured while the question was open.
+            return agreed and capture == self._request_id
+
+        def _ask(self, question: str, detail: str) -> bool:
+            box = QMessageBox(QMessageBox.Question, config.APP_NAME, question, QMessageBox.Cancel, self.widget)
+            box.setTextFormat(Qt.PlainText)
+            box.setInformativeText(detail)
+            send = box.addButton("Send", QMessageBox.AcceptRole)
+            box.setDefaultButton(QMessageBox.Cancel)
+            box.exec()
+            return box.clickedButton() is send
+
+        def _create_worker(self, calendar, items, calendar_id: str, nonce: str, updates) -> None:
             try:
-                results = self.calendar.create_events(
+                results = calendar.create_events(
                     items, calendar_id, nonce=nonce, timezone=self._settings.timezone,
                     default_duration_minutes=self._settings.default_duration_minutes,
                     on_result=self._create_progress.emit, updates=updates)
@@ -606,6 +741,7 @@ def build_controller_class():
                 else:
                     rows.append((r.key, "failed" if r.attempted else "skipped", r.error, ""))
             failed = [r for r in results if r.created is None]
+            who = f" ({self.accounts.current})" if len(self.accounts.emails) > 1 else ""
             log.info("Calendar run finished: %d created, %d moved, %d already existed, %d not created",
                      created_n, moved_n, existed_n, len(failed))
             if needs_signin:
@@ -622,13 +758,13 @@ def build_controller_class():
                 if not self.widget.isVisible():
                     self._notify(failed[0].error or "Some events could not be created.", warn=True)
             elif moved_n:
-                self._notify("Event moved in Google Calendar." if len(results) == 1
-                             else f"{created_n + existed_n} events added, {moved_n} moved in Google Calendar.")
+                self._notify("Event moved in Google Calendar." + who if len(results) == 1
+                             else f"{created_n + existed_n} events added, {moved_n} moved in Google Calendar." + who)
             else:
                 total = created_n + existed_n
                 self._notify("Event already existed; no duplicate created." if (total == 1 and existed_n)
-                             else "Event added to Google Calendar." if total == 1
-                             else f"{total} events added to Google Calendar.")
+                             else "Event added to Google Calendar." + who if total == 1
+                             else f"{total} events added to Google Calendar." + who)
 
         @Slot()
         def _on_dismissed(self) -> None:

@@ -7,7 +7,7 @@ Calendot was called Floating Calendar Assistant before.
 3. **Check the preview.** Fields with an amber border are guesses; red means a problem you must fix.
    - Dashed amber = a default the app filled in (for example the 60-minute duration). A missing time is never invented.
    - Tick **I've checked the highlighted values** when something is flagged.
-4. Optionally pick the calendar, add **Guests** (type a few letters for suggestions; separate with commas),
+4. Optionally pick the Google account and calendar, add **Guests** (type a few letters for suggestions; separate with commas),
    and choose whether to e-mail invitations.
 5. Click **Confirm**. The event is created in Google Calendar; use **Open in Google Calendar** to see it.
    Retrying the same capture never creates a duplicate.
@@ -43,10 +43,18 @@ the window shows it and asks whether it was moved:
 Names must be alike: `第3次` and `第4次` are different meetings, and a bare `會議` matches only `會議`.
 Switch this off with **Offer to move an event with a similar name** in Settings.
 
+## Several Google accounts (Windows)
+Choose **Add another account...** in the **Account** list of the window, or **Add Google account...** in the tray menu.
+- The events go to the account shown in the window. The next capture starts with the account you used last.
+- Each account remembers its own calendar and guest suggestions.
+- Events at the same time and events with a similar name are looked for only in the account that is selected.
+- With more than one account, the program asks before it sends invitations: the guests see the address they come from.
+- An account whose sign-in expired stays in the list; press **Connect** to sign in again.
+
 ## Tray menu
 - **Settings...** hotkey, time zone, default duration and reminder, guest suggestions, start with Windows.
-- **Sign in / Sign out of Google**
-- **Clear guest suggestions**
+- **Add Google account...** and **Sign out of Google**, for each account
+- **Clear guest suggestions** (of all accounts)
 - **Quit**
 
 ## What the parser understands

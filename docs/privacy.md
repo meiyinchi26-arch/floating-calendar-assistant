@@ -1,6 +1,6 @@
 # Privacy policy - Calendot
 
-_Last updated: 2026-12-25_
+_Last updated: 2026-12-31_
 
 ## What the app does
 Calendot (formerly Floating Calendar Assistant) is a desktop application that runs on your Windows computer. When you press the hotkey it reads
@@ -16,18 +16,21 @@ The Android app does the same on your phone with text you select, share or paste
   - `calendar.events` - to create the events you confirm, to read the events around them, and to move an existing event
     when you choose that;
   - `calendar.calendarlist.readonly` - to list your calendars so you can choose where an event is added.
+- **Several accounts** (Windows): you can sign in with more than one Google account; each one is asked for the same two
+  permissions. The app shows the address of each account, which it takes from the list of its calendars, and reads and changes
+  only the calendars of the account that is selected. It never copies anything from one account to another.
 - **What it reads in your calendars**: titles, times, number of guests, and whether you organize or take part in an event, to
   point out events at the same time and events with a similar name; each can be switched off in the settings;
   and the guests of recent events, to suggest addresses (Windows; can be switched off in Settings). What is read is used on
   your device only and is not sent anywhere else.
 - **What it changes**: only an event you chose to move, only after you press the button, and only its time and (if one is
   filled in) its location. The app never deletes events and never changes one by itself. It accesses no other Google data.
-- **Guest e-mail addresses** you type are kept in a local file on your computer to offer suggestions. You can clear them
-  from the tray menu.
+- **Guest e-mail addresses** you type are kept in a local file on your computer to offer suggestions, a separate one for
+  each account. They stay after you sign out; you can clear them from the tray menu.
 
 ## Where data is stored
-Everything is stored locally on your computer: settings, the guest suggestion list, a log file, and the Google sign-in token
-(in the Windows credential store). The developer operates no server and receives no data from the app.
+Everything is stored locally on your computer: settings (with the addresses of your accounts), the guest suggestion
+lists, a log file, and one Google sign-in token per account (in the Windows credential store). The developer operates no server and receives no data from the app.
 
 ## Android app
 - It receives only the text you send to it: with "加入行事曆" in the text selection menu, with Share, or with the Paste button.
@@ -47,7 +50,7 @@ advertising. The app's use of information received from Google APIs adheres to t
 Limited Use requirements.
 
 ## Your control
-You can sign out from the tray menu, remove the app's access at https://myaccount.google.com/permissions, and delete the
+You can sign out of each account from the tray menu, remove the app's access at https://myaccount.google.com/permissions, and delete the
 folder `%APPDATA%\FloatingCalendarAssistant` to remove all local data.
 
 ## Contact

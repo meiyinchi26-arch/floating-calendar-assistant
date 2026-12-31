@@ -214,6 +214,15 @@ class CalendarService:
         calendars.sort(key=lambda c: (not c.primary, c.name.lower()))
         return calendars
 
+    def account_email(self) -> str:
+        """The address of the signed-in account: it is the id of its primary calendar, so no other permission is needed."""
+        try:
+            return self._call(lambda: self._api().calendarList().get(calendarId="primary"))["id"]
+        except CalendarError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            raise self._translate(exc) from exc
+
     def events_between(self, calendar_id: str, start: dt.datetime, end: dt.datetime, fields: str,
                        max_events: int = 500) -> list[dict]:
         """Events of one calendar that overlap [start, end), recurring ones as single occurrences. Read-only."""

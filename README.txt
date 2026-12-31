@@ -20,7 +20,7 @@
 3. 按兩下 FloatingCalendarAssistant.exe。
    - 如果 Windows 跳出「已保護您的電腦」:點「其他資訊」→「仍要執行」。
 4. 程式會常駐在畫面右下角的系統匣(可能要點「^」展開)。
-5. 在系統匣的圖示上按右鍵 →「Sign in to Google…」,用瀏覽器登入你的 Google 帳號。
+5. 在系統匣的圖示上按右鍵 →「Add Google account…」,用瀏覽器登入你的 Google 帳號。
    - 如果出現「Google 尚未驗證這個應用程式」:點「進階」→「前往…(不安全)」,
      然後允許存取日曆。這是預期的畫面。
    - 授權的內容只有:新增你確認的活動、列出你的日曆讓你選擇。
@@ -85,10 +85,20 @@
 文字裡如果有電子郵件,程式會自動帶入。
 
 
+【使用多個 Google 帳號】
+在視窗的「Account」選單選「Add another account…」,就可以再登入一個帳號。
+  - 活動會加到「Account」顯示的帳號,下次會先用上次選的帳號。
+  - 每個帳號各自記住上次用的日曆和來賓建議名單。
+  - 只會檢查目前這個帳號裡時間重疊或名稱相似的活動。
+  - 有兩個以上的帳號時,寄出邀請前會先問你:對方會看到寄件的帳號。
+  - 登入過期的帳號仍會留在選單裡,按「Connect」重新登入。
+
+
 【系統匣選單(按右鍵)】
   - Settings…:快捷鍵、預設活動長度、預設提醒、時區、顏色、開機自動啟動。
-  - Sign in to Google… / Sign out of Google:登入或登出。
-  - Clear guest suggestions:清除來賓建議名單。
+  - Add Google account…:登入 Google 帳號,可以加入多個。
+  - Sign out of Google:選擇要登出的帳號。
+  - Clear guest suggestions:清除所有帳號的來賓建議名單。
   - Quit:結束程式。
 
 

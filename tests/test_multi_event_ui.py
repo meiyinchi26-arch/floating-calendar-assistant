@@ -262,10 +262,11 @@ def test_flow_edits_during_the_sign_in_count(controller, app, monkeypatch, title
     controller._signed_in = False
     monkeypatch.setattr(controller, "_on_connect", lambda: setattr(controller, "_google_busy", True))
     monkeypatch.setattr(controller, "_refresh_google", lambda: None)
+    monkeypatch.setattr(controller, "_bind_account", lambda: None)      # keep the fake calendar
     controller._on_confirm()
     assert controller._create_after_signin and not controller.api.inserted
     controller.widget.preview.title.setText(title)
-    controller._on_signin_done("")
+    controller._on_signin_done("", "me@example.com")
     assert pump(app, lambda: not controller._creating)
     assert [body["summary"] for body in controller.api.inserted] == created
 
@@ -405,3 +406,156 @@ def test_flow_says_why_the_form_is_empty(controller, app):
     capture(controller, app, "12/30 14:00 會議取消")
     note = controller.widget.preview.note
     assert "No event was recognized" in note.text() and "會議取消" in note.text() and note.isVisibleTo(controller.widget)
+
+
+# ---- several Google accounts --------------------------------------------------------------------
+A, B = "me@example.com", "work@example.org"
+
+
+@pytest.fixture
+def two_accounts(controller, monkeypatch):
+    """Both signed in, each with a calendar of its own; ``apis`` shows what was sent with which one."""
+    from core.services.calendar_service import CalendarService
+    c = controller
+    c.apis = {A: FakeApi(), B: FakeApi()}
+
+    def bind():
+        c._account_no += 1
+        api = c.apis[c.accounts.current]
+        c.google = NS(is_signed_in=lambda: True, has_client_secret=lambda: True)
+        c.calendar = CalendarService(lambda: api, sleep=lambda s: None)
+        c.calendar.list_calendars = lambda email=c.accounts.current: [NS(id=email, name="Main", primary=True),
+                                                                      NS(id="x-" + email, name="Extra", primary=False)]
+        c.calendar.recent_attendees = lambda *a, **k: []
+        c.guest_book = c.accounts.guest_book()
+    monkeypatch.setattr(c, "_bind_account", bind)
+    c._settings.check_conflicts = c._settings.find_similar = False
+    for email in (B, A):
+        c.accounts.add(email)
+    c._use_account()
+    c._refresh_google()
+    return c
+
+
+def ready(app, c):
+    assert pump(app, lambda: c._signed_in and not c._google_busy and c._calendars)
+
+
+def test_events_go_to_the_account_that_is_shown(two_accounts, app):
+    c = two_accounts
+    ready(app, c)
+    capture(c, app, "2026-11-20 下午三點開會")
+    box = c.widget._account_box
+    assert box.isVisible() and box.currentText() == A and A in c.widget._google_status.text()
+    assert [box.itemText(i) for i in range(box.count())] == [B, A, "Add another account…"]
+    c.widget._on_account_activated(box.findData(B))
+    ready(app, c)
+    assert box.currentText() == B and c.widget.calendar_id() == B
+    c._on_confirm()
+    assert pump(app, lambda: "added" in c.widget._status.text())
+    assert len(c.apis[B].inserted) == 1 and not c.apis[A].inserted
+
+
+def test_each_account_opens_with_its_own_last_calendar(two_accounts, app):
+    c = two_accounts
+    ready(app, c)
+    c._on_calendar_changed("x-" + A)
+    c._on_account_changed(B)
+    ready(app, c)
+    assert c.widget.calendar_id() == B
+    c._on_account_changed(A)
+    ready(app, c)
+    assert c.widget.calendar_id() == "x-" + A
+
+
+def test_a_late_answer_for_the_previous_account_is_dropped(two_accounts, app):
+    c = two_accounts
+    ready(app, c)
+    before = c._account_no
+    c._on_account_changed(B)
+    c._on_google_ready(before, True, [NS(id="wrong", name="wrong", primary=True)], "")
+    assert c._calendars == []
+    ready(app, c)
+    assert c.widget.calendar_id() == B
+
+
+def test_a_choice_to_move_an_event_does_not_survive_a_switch(two_accounts, app):
+    from core.services.similar import Match
+    c = two_accounts
+    ready(app, c)
+    capture(c, app, "2026-11-20 下午三點開會")
+    slot = c.widget._slots[0]
+    slot.similar = [(NS(id="e1", editable=True, minutes=60, guests=0, recurring=False, event_id="e1",
+                        calendar_id="c", etag=""), "old")]
+    slot.move = slot.similar[0][0]
+    assert c.widget.updates() and Match
+    c._on_account_changed(B)
+    assert not c.widget.updates() and c.widget.similar_to(0) == []
+
+
+@pytest.mark.parametrize("agree", [True, False])
+def test_invitations_ask_which_address_they_come_from(two_accounts, app, monkeypatch, agree):
+    c, asked = two_accounts, []
+    ready(app, c)
+    monkeypatch.setattr(c, "_ask", lambda question, detail: (asked.append((question, detail)), agree)[1])
+    capture(c, app, "2026-11-20 下午三點開會 amy@example.com")
+    c.widget.preview.ack.setChecked(True)
+    c._on_confirm()
+    assert asked == [(f"Send the invitation as {A}?", "amy@example.com")]
+    assert c._creating is agree
+    assert pump(app, lambda: not c._creating) and len(c.apis[A].inserted) == agree
+
+
+def test_the_account_cannot_change_while_events_are_sent(two_accounts, app):
+    c = two_accounts
+    ready(app, c)
+    c._creating = True
+    c._on_account_changed(B)
+    c._on_sign_out(A)
+    c._on_add_account()
+    c._creating = False
+    assert c.accounts.current == A and c.accounts.emails == [B, A] and not c._signing_in
+
+
+def test_a_failed_sign_in_leaves_the_current_account_connected(two_accounts, app):
+    c = two_accounts
+    ready(app, c)
+    c._google_busy = c._signing_in = True
+    c._on_signin_done("cancelled", "")
+    assert c._signed_in and c.accounts.current == A and not c._signing_in
+
+
+def test_events_confirmed_for_one_account_are_not_sent_with_another(two_accounts, app):
+    c = two_accounts
+    ready(app, c)
+    capture(c, app, "2026-11-20 下午三點開會")
+    c._create_after_signin = True
+    c._on_signin_done("", B)                     # chose another account in the browser
+    ready(app, c)
+    assert c.accounts.current == B and not c._creating
+    assert not c.apis[A].inserted and not c.apis[B].inserted
+
+
+def test_signing_out_of_the_current_account_goes_on_with_the_other(two_accounts, app, monkeypatch):
+    c, out = two_accounts, []
+    ready(app, c)
+    monkeypatch.setattr(c.accounts, "auth", lambda email: NS(sign_out=lambda: out.append(email)))
+    c._on_sign_out(A)
+    ready(app, c)
+    assert pump(app, lambda: out == [A]) and c.accounts.emails == [B] and c.widget.calendar_id() == B
+    assert [a.text() for a in c._sign_out_menu.actions()] == [B]
+
+
+def test_saving_the_settings_window_keeps_an_account_added_meanwhile(two_accounts):
+    from desktop.settings import Settings
+    c = two_accounts
+    c.autostart = NS(is_enabled=lambda: False)
+    c.apply_settings(Settings(), False)          # opened before there was any account
+    assert c._settings.accounts == [B, A] and c._settings.account == A
+
+
+def test_the_old_sign_in_is_named_and_goes_on(controller, app, monkeypatch):
+    c = controller
+    monkeypatch.setattr(c, "_refresh_google", lambda: None)
+    c._on_old_signin_named(c._account_no, A)
+    assert c.accounts.emails == [A] and c._settings.account == A and c.widget._account_box.currentText() == A

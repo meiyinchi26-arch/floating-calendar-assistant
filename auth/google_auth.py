@@ -32,12 +32,18 @@ class TokenStore(Protocol):
 
 
 class KeyringTokenStore:
-    """Stores the token JSON in Windows Credential Manager (via keyring)."""
+    """Stores the token JSON of one account in Windows Credential Manager (via keyring).
+
+    Without an account it is the entry of versions before 1.3, which knew a single, nameless sign-in.
+    """
+
+    def __init__(self, account: str = "") -> None:
+        self._service = f"{config.APP_ID}:{account}" if account else config.APP_ID
 
     def load(self) -> Optional[str]:
         try:
             import keyring
-            return keyring.get_password(config.APP_ID, _TOKEN_USER)
+            return keyring.get_password(self._service, _TOKEN_USER)
         except Exception as exc:  # noqa: BLE001 - backends raise assorted errors
             log.warning("Credential store unavailable (%s)", type(exc).__name__)
             return None
@@ -45,16 +51,32 @@ class KeyringTokenStore:
     def save(self, token_json: str) -> None:
         try:
             import keyring
-            keyring.set_password(config.APP_ID, _TOKEN_USER, token_json)
+            keyring.set_password(self._service, _TOKEN_USER, token_json)
         except Exception as exc:  # noqa: BLE001
             raise AuthError(f"Could not save the sign-in securely ({type(exc).__name__}).") from exc
 
     def clear(self) -> None:
         try:
             import keyring
-            keyring.delete_password(config.APP_ID, _TOKEN_USER)
+            keyring.delete_password(self._service, _TOKEN_USER)
         except Exception:  # noqa: BLE001 - nothing stored is fine
             pass
+
+
+class MemoryTokenStore:
+    """Holds a new sign-in until it is known which account it belongs to."""
+
+    def __init__(self) -> None:
+        self._value: Optional[str] = None
+
+    def load(self) -> Optional[str]:
+        return self._value
+
+    def save(self, token_json: str) -> None:
+        self._value = token_json
+
+    def clear(self) -> None:
+        self._value = None
 
 
 class GoogleAuth:
@@ -143,8 +165,11 @@ class GoogleAuth:
         except AuthError:
             return False
 
-    def sign_in(self) -> Any:
-        """Open the browser consent screen and store the token. Blocks until done: run in a worker thread."""
+    def sign_in(self, account: str = "") -> Any:
+        """Open the browser consent screen and store the token. Blocks until done: run in a worker thread.
+
+        Google proposes ``account`` if given; otherwise it lets the user choose one, even if only one is signed in there.
+        """
         self._check_client_secret()
         try:
             from google_auth_oauthlib.flow import InstalledAppFlow
@@ -155,6 +180,7 @@ class GoogleAuth:
         try:
             creds = flow.run_local_server(
                 port=0, open_browser=True, timeout_seconds=config.OAUTH_TIMEOUT_SECONDS,
+                **({"login_hint": account} if account else {"prompt": "select_account consent"}),
                 authorization_prompt_message="", success_message="Signed in. You can close this tab.")
         except Exception as exc:  # noqa: BLE001
             raise AuthError(f"Google sign-in did not complete ({type(exc).__name__}). Please try again.") from exc

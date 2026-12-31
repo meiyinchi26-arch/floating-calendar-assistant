@@ -8,8 +8,8 @@ from typing import Optional
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QIcon, QKeyEvent
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QPlainTextEdit, QPushButton, QRadioButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 import config
@@ -93,6 +93,8 @@ class FloatingWidget(QWidget):
     confirm_requested = Signal()
     connect_requested = Signal()
     calendar_changed = Signal(str)
+    account_changed = Signal(str)
+    add_account_requested = Signal()
     open_link_requested = Signal(str)
 
     def __init__(self, icon: QIcon) -> None:
@@ -227,10 +229,16 @@ class FloatingWidget(QWidget):
         google_row = QHBoxLayout()
         self._google_dot = QLabel("●")
         self._google_status = QLabel("Google Calendar: checking…", objectName="sectionLabel")
-        self._calendar_label = QLabel("Add to calendar", objectName="sectionLabel")
+        self._account_label = QLabel("Account", objectName="sectionLabel")
+        self._account_box = DropDown()
+        self._account_box.setCursor(Qt.PointingHandCursor)
+        self._account_box.setToolTip("The Google account the events are added with; its guests see this address")
+        self._account_box.activated.connect(self._on_account_activated)
+        self._account = ""
+        self._google_status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)     # a long address must not widen the window
+        self._calendar_label = QLabel("Calendar", objectName="sectionLabel")
         self._calendar_label.setVisible(False)
         self._calendar_box = DropDown()
-        self._calendar_box.setMinimumWidth(180)
         self._calendar_box.setCursor(Qt.PointingHandCursor)
         self._calendar_box.setToolTip("The Google calendar the events are added to")
         self._calendar_box.setVisible(False)
@@ -240,10 +248,16 @@ class FloatingWidget(QWidget):
         self._connect_btn.clicked.connect(self.connect_requested)
         google_row.addWidget(self._google_dot)
         google_row.addWidget(self._google_status, 1)
-        google_row.addWidget(self._calendar_label)
-        google_row.addWidget(self._calendar_box)
         google_row.addWidget(self._connect_btn)
         layout.addLayout(google_row)
+        target_row = QHBoxLayout()
+        for label, box in ((self._account_label, self._account_box), (self._calendar_label, self._calendar_box)):
+            box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)     # long names must not widen the window
+            box.setMinimumContentsLength(12)
+            target_row.addWidget(label)
+            target_row.addWidget(box, 1)
+        layout.addLayout(target_row)
+        self.set_accounts([], "")
 
         status_row = QHBoxLayout()
         self._dot = QLabel("●")
@@ -754,6 +768,34 @@ class FloatingWidget(QWidget):
         if calendar_id:
             self.calendar_changed.emit(calendar_id)
 
+    def _on_account_activated(self, index: int) -> None:
+        email = self._account_box.itemData(index)
+        self._account_box.setCurrentIndex(max(self._account_box.findData(self._account), 0))   # until it is really changed
+        if not email:
+            self.add_account_requested.emit()
+        elif email != self._account:
+            self.account_changed.emit(email)
+
+    def set_accounts(self, emails: list[str], current: str) -> None:
+        self._account = current
+        self._account_box.blockSignals(True)
+        self._account_box.clear()
+        for email in emails:
+            self._account_box.addItem(email, email)
+        self._account_box.addItem("Add another account…", "")
+        self._account_box.setCurrentIndex(max(self._account_box.findData(current), 0) if current else 0)
+        self._account_box.blockSignals(False)
+        self._account_label.setVisible(bool(emails))
+        self._account_box.setVisible(bool(emails))
+
+    def forget_calendar_matches(self) -> None:
+        """What was found in the calendars of one account, and a choice to move such an event, is wrong for another."""
+        for slot in self._slots:
+            if not slot.done:
+                slot.similar, slot.move, slot.notify = [], None, False
+        self.set_similar({})
+        self.set_conflicts({}, [])
+
     def calendar_id(self) -> str:
         return self._calendar_box.currentData() or "primary"
 
@@ -762,6 +804,7 @@ class FloatingWidget(QWidget):
         color = {"ok": "#2e7d32", "off": "#c77700", "busy": "#0f6cbd", "error": "#c62828"}[state]
         self._google_dot.setStyleSheet(f"color: {color};")
         self._google_status.setText(text)
+        self._google_status.setToolTip(text)
         self._connect_btn.setVisible(state in ("off", "error"))
         self._show_calendar(state == "ok" and self._calendar_box.count() > 0)
 
@@ -790,6 +833,7 @@ class FloatingWidget(QWidget):
         self._remove_btn.setEnabled(False)
         self._copy_btn.setEnabled(False)
         self._similar_box.setEnabled(False)
+        self._account_box.setEnabled(False)
         pending = [s for s in self._slots if s.pending]
         count = len(pending)
         self.set_state(AppState.UPDATING if pending and all(s.move for s in pending) else AppState.CREATING, "sending to Google Calendar" if count <= 1
@@ -801,6 +845,7 @@ class FloatingWidget(QWidget):
 
     def show_create_results(self, results: list[tuple[int, str, str, str]]) -> None:
         """results: (key, status, message, link) with status created / exists / failed / skipped."""
+        self._account_box.setEnabled(True)
         by_key = {s.key: s for s in self._slots}
         for key, status, message, link in results:
             slot = by_key.get(key)
@@ -866,6 +911,7 @@ class FloatingWidget(QWidget):
 
     def _unlock(self) -> None:
         self._locked = False
+        self._account_box.setEnabled(True)
         self.preview.setEnabled(True)
         self._list.setEnabled(True)
         self._open_link.hide()

@@ -39,14 +39,14 @@ pyinstaller packaging\FloatingCalendarAssistant.spec --noconfirm --distpath dist
   flag it less often. Windows SmartScreen may still warn on first run of an unsigned program
   ("More info" -> "Run anyway"). Signing needs a paid code-signing certificate.
 - Your settings, Google sign-in file and logs are **not** inside the folder. They live in
-  `%APPDATA%\FloatingCalendarAssistant\` (`settings.json`, `credentials.json`, `guest_book.json`, `app.log`),
+  `%APPDATA%\FloatingCalendarAssistant\` (`settings.json`, `credentials.json`, `guest_book*.json`, `app.log`),
   so updating means replacing the folder and keeping everything else.
 - Google sign-in tokens are kept in Windows Credential Manager, not in a file.
 - Set up Google once with `docs\GOOGLE_SETUP.md`; put `credentials.json` in the `%APPDATA%` folder above, or simply next to `FloatingCalendarAssistant.exe` (the `%APPDATA%` copy wins if both exist).
 
 ## Uninstall
 1. Tray icon -> Settings -> untick **Start with Windows** -> Save.
-2. Tray icon -> Sign out of Google. Quit.
+2. Tray icon -> Sign out of Google: choose each account. Quit.
 3. Delete the program folder and `%APPDATA%\FloatingCalendarAssistant\`.
 4. Optional: remove the app at https://myaccount.google.com/permissions.
 

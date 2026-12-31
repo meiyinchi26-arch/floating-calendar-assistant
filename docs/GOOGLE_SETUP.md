@@ -24,7 +24,8 @@ The console is now called **Google Auth Platform**; the pages are in the left si
 3. **Data access** (資料存取權), **Add or remove scopes** (新增或移除範圍): add exactly these two, the minimum the app needs:
    - `https://www.googleapis.com/auth/calendar.events`
    - `https://www.googleapis.com/auth/calendar.calendarlist.readonly`
-4. **Audience** (目標對象), **Test users** (測試使用者), **Add users** (新增使用者): add your own Google address.
+4. **Audience** (目標對象), **Test users** (測試使用者), **Add users** (新增使用者): add your own Google address,
+   and every other account you want to use in the app.
 5. Leave the **Publishing status** (發布狀態) as **Testing** (測試). This is the simplest setup.
    Google expires the sign-in about every **7 days**; then click **Connect** in the app and approve again (one click).
 6. *Optional, to avoid the weekly sign-in:* **Publish app** (發布應用程式). Google then requires an app name,
@@ -45,8 +46,8 @@ The console is now called **Google Auth Platform**; the pages are in the left si
 3. Start the app (`python main.py`). Press **Ctrl+Shift+Space** on some text. In the window click **Connect**
    (or press **Confirm**, which signs in first), approve in the browser, and allow calendar access.
 
-The sign-in token is stored in Windows Credential Manager (entry `FloatingCalendarAssistant`), not in a file.
-Tray icon, right-click: **Sign out of Google** removes it and revokes the token at Google.
+The sign-in token is stored in Windows Credential Manager (one entry per account, `FloatingCalendarAssistant:` and
+the address), not in a file. Tray icon, right-click: **Sign out of Google** removes it and revokes the token at Google.
 
 ## Troubleshooting
 | Message | Cause and fix |
@@ -55,5 +56,6 @@ Tray icon, right-click: **Sign out of Google** removes it and revokes the token 
 | `not a Desktop-app OAuth client` | You created a *Web application* client. Create a **Desktop app** client (step 4). |
 | `Google Calendar API is not enabled` | Do step 2 in the **same** Cloud project that owns the client. |
 | `Error 403: access_denied` in the browser | Your address is not in **Test users** (step 3.4) while the app is in Testing. |
+| `Access blocked` for a work or school account | Its administrator does not allow the app; the app cannot change that. |
 | Asked to sign in again every week | The app is in **Testing** (step 3.5); click **Connect** again, or publish (step 3.6). |
 | `Not all requested permissions were granted` | On the consent screen, tick the calendar permissions, or sign in again. |
